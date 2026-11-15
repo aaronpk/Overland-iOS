@@ -459,7 +459,7 @@ final class TripModeSymbolPickerViewController: UICollectionViewController {
     // trip modes, which servers only get the name of. Ones missing on this iOS version are left out.
     private static let groups: [(title: String, symbols: [String])] = [
         ("On Foot", ["walk", "run", "hike", "nordicwalk", "wheelchair", "stroller", "dog"].map { "overland." + $0 }),
-        ("Wheels", ["bicycle", "ebike", "scooter", "escooter", "skate", "skateboard", "motorcycle", "moped"].map { "overland." + $0 }),
+        ("Wheels", ["bicycle", "ebike", "cargobike", "scooter", "escooter", "skate", "skateboard", "motorcycle", "moped"].map { "overland." + $0 }),
         ("Snow and Ice", ["ski", "snowboard", "snowshoe", "iceskate", "sleigh", "snowmobile"].map { "overland." + $0 }),
         ("Road", ["car", "taxi", "selfdriving", "bus", "van", "truck", "trailer", "tractor"].map { "overland." + $0 }),
         ("Rail and Cable", ["tram", "metro", "train", "monorail", "cablecar", "funicular", "gondola"].map { "overland." + $0 }),

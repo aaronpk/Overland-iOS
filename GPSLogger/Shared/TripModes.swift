@@ -34,6 +34,8 @@ struct TripMode: Codable, Equatable {
         // Small wheels
         TripMode(id: "bicycle", name: "Bicycle", symbol: "overland.bicycle", closeZoom: true, synonyms: ["Bike", "Cycling", "Cycle"], healthWorkout: "cycling"),
         TripMode(id: "ebike", name: "E-Bike", symbol: "overland.ebike", closeZoom: true, synonyms: ["Ebike", "Electric Bike", "Electric Bicycle"]),
+        TripMode(id: "cargobike", name: "Cargo Bike", symbol: "overland.cargobike", closeZoom: true,
+                 synonyms: ["Cargo Bicycle", "Box Bike", "Bakfiets", "Long John"]),
         TripMode(id: "scooter", name: "Scooter", symbol: "overland.scooter", closeZoom: true),
         TripMode(id: "skate", name: "Skate", symbol: "overland.skate", closeZoom: true, synonyms: ["Skating", "Ice Skating", "Roller Skating"], healthWorkout: "skating"),
         // Snow
