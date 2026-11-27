@@ -709,6 +709,14 @@ const double MPH_to_METERSPERSECOND = 0.447;
         return;
     }
 
+    // Every Feature needs a geometry, since servers such as Compass reject a whole batch when one
+    // is missing. lastLocation is only in memory, so right after a launch fall back to Core
+    // Location's cached location, and skip the action if there is no location at all.
+    CLLocation *location = self.lastLocation ?: self.locationManager.location;
+    if(!location) {
+        return;
+    }
+
     [self.db accessCollection:GLLocationQueueName withBlock:^(id<LOLDatabaseAccessor> accessor) {
         NSString *timestamp = [GLManager iso8601DateStringFromDate:[NSDate date]];
         NSMutableDictionary *update = [NSMutableDictionary dictionaryWithDictionary:@{
@@ -720,15 +728,13 @@ const double MPH_to_METERSPERSECOND = 0.447;
                                                                                       }];
         [self addMetadataToUpdate:update];
         
-        if(self.lastLocation) {
-            [update setObject:@{
-                                @"type": @"Point",
-                                @"coordinates": @[
-                                        [NSNumber numberWithDouble:self.lastLocation.coordinate.longitude],
-                                        [NSNumber numberWithDouble:self.lastLocation.coordinate.latitude]
-                                        ]
-                                } forKey:@"geometry"];
-        }
+        [update setObject:@{
+                            @"type": @"Point",
+                            @"coordinates": @[
+                                    [NSNumber numberWithDouble:location.coordinate.longitude],
+                                    [NSNumber numberWithDouble:location.coordinate.latitude]
+                                    ]
+                            } forKey:@"geometry"];
         [accessor setDictionary:update forKey:[NSString stringWithFormat:@"%@-log", timestamp]];
     }];
 }
