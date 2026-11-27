@@ -190,7 +190,28 @@ static const NSTimeInterval kMapFollowPause = 30;
         [self.mapView.leadingAnchor constraintEqualToAnchor:contentView.leadingAnchor],
         [self.mapView.trailingAnchor constraintEqualToAnchor:contentView.centerXAnchor],
     ];
-    self.splitLayout = [[GLSplitLayout alloc] initWithPhoneConstraints:self.phoneLayoutConstraints wideConstraints:wideConstraints];
+
+    // The storyboard pins the stats band's right column (speed unit, speed, motion type) to the
+    // band's edge. On a folded iPhone Duo the status bar and camera run down the right side of the
+    // screen, so pin that column to the safe area instead. On other phones the safe area reaches
+    // the edge, so nothing moves.
+    NSMutableArray *phoneConstraints = [NSMutableArray array];
+    for(NSLayoutConstraint *constraint in self.phoneLayoutConstraints) {
+        if(constraint.firstItem == self.statsView
+           && constraint.firstAttribute == NSLayoutAttributeTrailing
+           && constraint.secondAttribute == NSLayoutAttributeTrailing
+           && [constraint.secondItem isKindOfClass:[UILabel class]]) {
+            UIView *label = constraint.secondItem;
+            NSLayoutConstraint *safe = [label.trailingAnchor constraintEqualToAnchor:safeArea.trailingAnchor constant:-constraint.constant];
+            constraint.active = NO;
+            safe.active = YES;
+            [phoneConstraints addObject:safe];
+        } else {
+            [phoneConstraints addObject:constraint];
+        }
+    }
+
+    self.splitLayout = [[GLSplitLayout alloc] initWithPhoneConstraints:phoneConstraints wideConstraints:wideConstraints];
 }
 
 // Switches between the phone and wide layouts, such as when an iPhone Duo is folded or unfolded
