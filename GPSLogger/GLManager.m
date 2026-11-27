@@ -1036,6 +1036,8 @@ const double MPH_to_METERSPERSECOND = 0.447;
         self.lastMotion = nil;
     }
     [[GLBarometer shared] stop];
+    // A geofence left from a pause would turn tracking back on when the phone leaves it
+    [self stopMonitoringResumeRegion];
     [self cancelLocalNotification];
 }
 
@@ -2428,16 +2430,21 @@ const double MPH_to_METERSPERSECOND = 0.447;
 
 // A location from outside the auto-stop radius arrived, from a significant location change
 - (void)resumeFromAutoStop {
-    for(CLRegion *region in self.locationManager.monitoredRegions) {
-        if([region.identifier isEqualToString:@"resume-from-pause"]) {
-            [self.locationManager stopMonitoringForRegion:region];
-        }
-    }
+    [self stopMonitoringResumeRegion];
 
     [self logAction:@"auto_resumed_location_updates"];
 
     // Restarts updates with the current settings, and resets auto-stop
     [self enableTracking];
+}
+
+// Remove the exit geofence that finishPausingUpdates creates to resume updates
+- (void)stopMonitoringResumeRegion {
+    for(CLRegion *region in self.locationManager.monitoredRegions) {
+        if([region.identifier isEqualToString:@"resume-from-pause"]) {
+            [self.locationManager stopMonitoringForRegion:region];
+        }
+    }
 }
 
 // The part of pausing that's the same whether iOS paused updates or auto-stop stopped them
