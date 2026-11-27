@@ -3,16 +3,16 @@ Overland GPS Tracker for iOS
 
 https://overland.p3k.app
 
-This app tracks your location in the background and sends the data to a server of your choosing. The app tracks:
+This app tracks your location in the background and sends the data to a server of your choosing, or saves it to your iCloud Drive. Each point includes:
 
-* GPS location
-* Motion State (walking, running, driving, cycling, stationary)
-* Steps
+* GPS location, speed and altitude
+* Motion state (walking, running, driving, cycling, stationary) and steps
 * Battery level
+* The Wi-Fi network, and barometric pressure on phones that have a barometer
 
-The app gathers data even when the phone is offline, and the data is sent to the server in a batch at an interval set by the user.
+Trips record a single outing, such as a walk or a drive, with its own trip mode and settings. Trips show as a Live Activity, can be started from widgets, Control Center, Siri and Shortcuts, and can be saved to Apple Health as workouts.
 
-There are many settings available in the settings tab which allow you to adjust properties of the CoreLocation API.
+The app gathers data even when the phone is offline, and sends it in batches at an interval you choose. The settings let you adjust how the app uses Core Location, and filter which points it keeps.
 
 The app sends data to an HTTP endpoint. You can use [an existing server](https://overland.p3k.app/servers) or build your own.
 
@@ -55,20 +55,33 @@ See [Home Assistant](https://overland.p3k.app/home-assistant) on the website.
 
 ## Development Setup
 
-This assumes you have [Xcode](https://developer.apple.com/xcode/) and [Homebrew](https://brew.sh) installed. A paid Apple Developer account is not needed.
+This assumes you have [Xcode](https://developer.apple.com/xcode/) 27 or later and [Homebrew](https://brew.sh) installed. The app uses iOS 27 APIs, so earlier versions of Xcode can't build it.
 
 * `git clone https://github.com/aaronpk/Overland-iOS.git && cd Overland-iOS`
 * `brew install cocoapods`
 * `pod install`
-* `open Overland.xcworkspace`
-* In Project Navigator, select *Overland*, and update Project Settings:
-    * Identity → Bundle Identifier: *com.yourname.overland*
-    * Signing → Team: *Personal Team*
+* `open Overland.xcworkspace` (open the workspace, not the project, or the CocoaPods libraries won't link)
+* In Project Navigator, select *Overland*, then under Signing & Capabilities for each of the two targets:
+    * *Overland*: Team: your team. Bundle Identifier: *com.yourname.overland*
+    * *OverlandLiveActivity*: Team: your team. Bundle Identifier: *com.yourname.overland.LiveActivity*
+* Replace the App Group and iCloud container with your own:
+    * App Group `group.com.aaronpk.overland`: in Signing & Capabilities for both targets, and in `GPSLogger/Shared/SharedTripState.swift`
+    * iCloud container `iCloud.com.aaronpk.overland`: in Signing & Capabilities for the *Overland* target, in `GPSLogger/Info.plist`, and in `GPSLogger/GLCloudFileWriter.m`
 * Plug in your iOS device
-* Product → Destination -> select your device
+* Product → Destination → select your device
 * Product → Run (⌘R)
-* On your iOS device: Settings -> General -> Device Management -> Developer App -> Trust
+* The first time, on your iOS device:
+    * Settings → Privacy & Security → Developer Mode: turn it on, and restart when asked
+    * Settings → General → VPN & Device Management → your developer app → Trust
 * You can now launch the Overland app on your iOS device
+
+The app uses iCloud, Siri, HealthKit, App Groups and Access Wi-Fi Information. A free Personal Team can't sign all of these. If Xcode reports a capability your team can't use, remove it from Signing & Capabilities. Tracking and sending to a server still work, but the matching feature won't:
+
+* iCloud: saving to iCloud Drive
+* Siri: the Shortcuts actions and Siri phrases are App Intents, which should keep working without it
+* HealthKit: saving trips to Apple Health
+* App Groups: the widgets, Control Center controls and Live Activity, which share the app's state through the App Group
+* Access Wi-Fi Information: Wi-Fi zones and the Wi-Fi name on points
 
 
 ## License
@@ -96,7 +109,3 @@ The trip mode icons, including the extra icons available for custom trip modes, 
 * E-Bike: the bolt is moved above the bike.
 * Self-Driving: Material's car with a sensor dome and arcs added.
 * Cargo Bike: not from Material Symbols; drawn for Overland in the same style.
-
-
-
-
