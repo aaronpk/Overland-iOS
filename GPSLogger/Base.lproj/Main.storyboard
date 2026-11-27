@@ -139,7 +139,7 @@
                                                     <constraint firstItem="FeB-bn-woc" firstAttribute="top" secondItem="Vgb-fz-S0R" secondAttribute="bottom" constant="8" symbolic="YES" id="cEk-vt-4rt"/>
                                                     <constraint firstItem="AXQ-HB-pbX" firstAttribute="leading" secondItem="FeB-bn-woc" secondAttribute="leading" id="dMQ-PT-tCX"/>
                                                     <constraint firstItem="AXQ-HB-pbX" firstAttribute="top" relation="greaterThanOrEqual" secondItem="FeB-bn-woc" secondAttribute="bottom" constant="8" symbolic="YES" id="hvd-tf-7Q0"/>
-                                                    <constraint firstAttribute="height" constant="220" id="iIj-xV-4lJ"/>
+                                                    <constraint firstAttribute="height" priority="250" constant="220" id="iIj-xV-4lJ"/>
                                                     <constraint firstItem="FeB-bn-woc" firstAttribute="leading" secondItem="05S-Qj-3zI" secondAttribute="leading" constant="8" id="nUi-4e-AtD"/>
                                                     <constraint firstItem="tzf-yA-Lrh" firstAttribute="top" relation="greaterThanOrEqual" secondItem="ItY-6C-yMI" secondAttribute="bottom" constant="8" symbolic="YES" id="oCC-8w-QV8"/>
                                                     <constraint firstAttribute="bottom" secondItem="AXQ-HB-pbX" secondAttribute="bottom" constant="12" id="oho-rz-fTv"/>
