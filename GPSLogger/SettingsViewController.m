@@ -370,6 +370,8 @@
             m = kGLTrackingModeStandardAndSignificant; break;
     }
     [GLManager sharedManager].trackingMode = m;
+    // Changing the mode turns tracking on
+    self.trackingEnabledToggle.selectedSegmentIndex = ([GLManager sharedManager].trackingEnabled ? 1 : 0);
 }
 
 - (IBAction)visitTrackingWasChanged:(UISegmentedControl *)sender {
@@ -381,6 +383,8 @@
             enabled = YES; break;
     }
     [GLManager sharedManager].visitTrackingEnabled = enabled;
+    // Changing visit tracking turns tracking on
+    self.trackingEnabledToggle.selectedSegmentIndex = ([GLManager sharedManager].trackingEnabled ? 1 : 0);
 }
 
 - (IBAction)showBackgroundLocationIndicatorWasChanged:(UISegmentedControl *)sender {
