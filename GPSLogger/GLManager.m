@@ -1731,7 +1731,9 @@ const double MPH_to_METERSPERSECOND = 0.447;
     GLTrackingMode previousTrackingMode = self.trackingMode;
     if(previousTrackingMode != trackingMode) {
         [[NSUserDefaults standardUserDefaults] setInteger:trackingMode forKey:GLSignificantLocationModeDefaultsName];
-        [self enableTracking];
+        // Changing the mode turns tracking on. Save that too, so it survives a relaunch and the
+        // toggle, widgets and Shortcuts show it.
+        [self startAllUpdates];
     }
 }
 
@@ -1746,7 +1748,8 @@ const double MPH_to_METERSPERSECOND = 0.447;
     BOOL previousEnabled = self.visitTrackingEnabled;
     if(previousEnabled != enabled) {
         [[NSUserDefaults standardUserDefaults] setBool:enabled forKey:GLVisitTrackingEnabledDefaultsName];
-        [self enableTracking];
+        // Turns tracking on, like changing the tracking mode
+        [self startAllUpdates];
     }
 }
 
