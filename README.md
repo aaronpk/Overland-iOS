@@ -77,8 +77,6 @@ Contributions from 2017 onward are copyright by Aaron Parecki and contributors
 
 Contributions from 2013-2016 are copyright by Esri, Inc.
 
-The built-in trip mode icons are made from [Material Symbols](https://github.com/google/material-design-icons) by Google, also licensed under the Apache License, Version 2.0.
-
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
@@ -90,6 +88,14 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+
+### Trip mode icons
+
+The trip mode icons, including the extra icons available for custom trip modes, are made from [Material Symbols](https://github.com/google/material-design-icons) (Rounded) by Google, which are also licensed under the Apache License, Version 2.0. A few are changed from the originals:
+
+* E-Bike: the bolt is moved above the bike.
+* Self-Driving: Material's car with a sensor dome and arcs added.
+* Cargo Bike: not from Material Symbols; drawn for Overland in the same style.
 
 
 
