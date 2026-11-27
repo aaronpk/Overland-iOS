@@ -46,6 +46,9 @@
 
     [GLManager sharedManager];
 
+    // Load the saved tracking profiles. The first time, the current settings become a profile.
+    [[GLProfileStore shared] start];
+
     // Finish tip jar transactions that complete while the tip jar isn't open, such as renewals
     [[TipJarStore shared] startObservingTransactions];
 
