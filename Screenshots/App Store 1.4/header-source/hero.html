@@ -1,0 +1,77 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 5244px; height: 2950px; overflow: hidden; position: relative;
+    background: linear-gradient(135deg, #C9520C 0%, #D05910 35%, #E4882E 100%);
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+  }
+  /* The app's own topographic texture, as light contour lines */
+  .topo {
+    position: absolute; inset: 0;
+    background: url("topo-lines.png") repeat; background-size: 1000px 1000px;
+    mix-blend-mode: multiply; opacity: 0.16;
+  }
+  /* Soft light from behind the pin */
+  .glow {
+    position: absolute; left: 2622px; top: 1300px; width: 3200px; height: 3200px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(255,214,160,0.55) 0%, rgba(255,214,160,0) 60%);
+  }
+  svg.route { position: absolute; inset: 0; }
+  .phone {
+    position: absolute; width: 1060px; height: 2303px;
+    border-radius: 170px; background: #111;
+    padding: 26px; box-sizing: border-box;
+    box-shadow: 0 80px 160px rgba(60, 20, 0, 0.45), 0 0 0 6px rgba(255,255,255,0.12) inset;
+  }
+  .phone img { width: 100%; height: 100%; border-radius: 146px; display: block; }
+  .left  { left: 430px;  top: 230px; transform: rotate(-7deg); }
+  .right { left: 3754px; top: 230px; transform: rotate(7deg); }
+  /* Safe area: 1402 × 962, centered, 334 px above the middle */
+  .safe {
+    position: absolute; left: 1921px; top: 660px; width: 1402px; height: 962px;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    text-align: center; color: #fff;
+  }
+  .pin { position: absolute; left: 2469px; top: 1139px; width: 305px; height: 470px; filter: drop-shadow(0 30px 40px rgba(90,30,0,0.45)); }
+  h1 {
+    margin: 120px 0 0; font-size: 128px; line-height: 1.08; font-weight: 800; letter-spacing: -2px;
+    text-shadow: 0 6px 30px rgba(90,30,0,0.35);
+  }
+  p { margin: 34px 0 0; font-size: 56px; font-weight: 500; opacity: 0.92; }
+</style>
+</head>
+<body>
+  <div class="topo"></div>
+  <div class="glow"></div>
+
+  <!-- A route that winds across the whole width and ends under the pin -->
+  <svg class="route" width="5244" height="2950" viewBox="0 0 5244 2950">
+    <defs>
+      <filter id="g" x="-10%" y="-10%" width="120%" height="120%">
+        <feGaussianBlur stdDeviation="10"/>
+      </filter>
+    </defs>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path id="r" d="M -100 2700 C 500 2600, 800 2250, 1350 2330 S 2050 2650, 2350 2250 S 2560 1750, 2622 1600
+                      M 2622 1600 C 2700 1760, 2850 2150, 3350 2250 S 4250 1950, 4700 2350 S 5100 2650, 5400 2560"
+            stroke="rgba(255,240,220,0.5)" stroke-width="36" filter="url(#g)"/>
+      <use href="#r" stroke="#ffffff" stroke-width="18"/>
+    </g>
+  </svg>
+
+  <div class="phone left"><img src="iphone-1-tracker.png"></div>
+  <div class="phone right"><img src="iphone-5-live-activity.png"></div>
+
+  <svg class="pin" viewBox="264 94 482 742">
+    <path fill="#FFFFFF" fill-rule="evenodd" d="M505 822C475 770 264 475 264 335A241 241 0 0 1 746 335C746 475 535 770 505 822ZM505 244A93 93 0 1 0 505 430A93 93 0 1 0 505 244Z"/>
+  </svg>
+  <div class="safe">
+    <h1>Your location,<br>your server.</h1>
+  </div>
+</body>
+</html>
