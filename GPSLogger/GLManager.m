@@ -2838,10 +2838,47 @@ const double MPH_to_METERSPERSECOND = 0.447;
 
 #pragma mark - LOLDB
 
+// The queue used to live in Library/Caches, which iOS can purge at any time,
+// most often while installing or updating apps (GitHub #209). It now lives in
+// Library/Application Support/Queue, which iOS never purges. The folder is
+// excluded from backups, since the queue is short-lived, and excluding the
+// folder also covers SQLite's journal files.
 + (NSString *)cacheDatabasePath
 {
-    NSString *caches = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES) objectAtIndex:0];
-    return [caches stringByAppendingPathComponent:@"GLLoggerCache.sqlite"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *appSupport = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES)[0];
+    NSString *queueDir = [appSupport stringByAppendingPathComponent:@"Queue"];
+    NSString *newPath = [queueDir stringByAppendingPathComponent:@"GLLoggerCache.sqlite"];
+
+    NSError *error = nil;
+    if(![fm createDirectoryAtPath:queueDir withIntermediateDirectories:YES attributes:nil error:&error]) {
+        NSLog(@"Error creating the queue folder: %@", error);
+    }
+    NSURL *queueDirURL = [NSURL fileURLWithPath:queueDir isDirectory:YES];
+    if(![queueDirURL setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:&error]) {
+        NSLog(@"Error excluding the queue folder from backups: %@", error);
+    }
+
+    // One-time move of a queue left in Caches by an earlier version.
+    // If a queue already exists in the new location, it's kept and the old one is left alone.
+    NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES)[0];
+    NSString *oldPath = [caches stringByAppendingPathComponent:@"GLLoggerCache.sqlite"];
+    if([fm fileExistsAtPath:oldPath] && ![fm fileExistsAtPath:newPath]) {
+        // Move any journal files first, so the database is never in the new location without them
+        for(NSString *suffix in @[@"-journal", @"-wal", @"-shm"]) {
+            NSString *oldSidecar = [oldPath stringByAppendingString:suffix];
+            if([fm fileExistsAtPath:oldSidecar]) {
+                if(![fm moveItemAtPath:oldSidecar toPath:[newPath stringByAppendingString:suffix] error:&error]) {
+                    NSLog(@"Error moving %@ out of Caches: %@", oldSidecar.lastPathComponent, error);
+                }
+            }
+        }
+        if(![fm moveItemAtPath:oldPath toPath:newPath error:&error]) {
+            NSLog(@"Error moving the queue out of Caches: %@", error);
+        }
+    }
+
+    return newPath;
 }
 
 + (id)objectFromJSONData:(NSData *)data error:(NSError **)error;
