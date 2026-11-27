@@ -2107,8 +2107,9 @@ const double MPH_to_METERSPERSECOND = 0.447;
 
 - (void)locationManager:(CLLocationManager *)manager didUpdateLocations:(NSArray *)locations {
     
-    if(self.trackingMode == kGLTrackingModeOff) {
-        // This probably shouldn't happen, but just in case, don't log anything if they have tracking mode set to off
+    // With tracking mode set to off, only trips record locations. A trip always runs standard
+    // updates, whatever the tracking mode is.
+    if(self.trackingMode == kGLTrackingModeOff && !self.tripInProgress) {
         return;
     }
 
