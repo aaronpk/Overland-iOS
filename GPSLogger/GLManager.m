@@ -2468,11 +2468,18 @@ const double MPH_to_METERSPERSECOND = 0.447;
 
 -(void)locationManager:(CLLocationManager *)manager didExitRegion:(CLRegion *)region {
     NSLog(@"Did exit region");
+    [self.locationManager stopMonitoringForRegion:region];
+
+    // Tracking was turned off after the geofence was created. iOS can relaunch the app to
+    // deliver this exit, so it can arrive even though disableTracking removes the geofence.
+    if(![[NSUserDefaults standardUserDefaults] boolForKey:GLTrackingStateDefaultsName]) {
+        return;
+    }
+
     [self logAction:@"exited_pause_region"];
     if(![GLAutoStop shared].active) {
         [self notify:@"Starting updates from exiting the geofence" withTitle:@"Resumed"];
     }
-    [self.locationManager stopMonitoringForRegion:region];
     [self enableTracking];
 }
 
