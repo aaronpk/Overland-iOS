@@ -24,7 +24,7 @@
                                 <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="calibratedWhite"/>
                                 <items>
                                     <tabBarItem image="map-pin" selectedImage="map-pin" id="ovp-QO-UEo"/>
-                                    <tabBarItem image="figure.walk.circle.fill" catalog="system" selectedImage="walk" id="HM7-Es-aId"/>
+                                    <tabBarItem image="figure.walk.circle.fill" catalog="system" selectedImage="overland.walk" id="HM7-Es-aId"/>
                                     <tabBarItem image="settings" selectedImage="settings" id="gqu-8R-ROa"/>
                                 </items>
                             </tabBar>
@@ -46,6 +46,6 @@
         <image name="figure.walk.circle.fill" catalog="system" width="128" height="123"/>
         <image name="map-pin" width="30" height="30"/>
         <image name="settings" width="28" height="29"/>
-        <image name="walk" width="128" height="128"/>
+        <image name="overland.walk" width="128" height="128"/>
     </resources>
 </document>
