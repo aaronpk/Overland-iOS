@@ -1106,7 +1106,16 @@ const double MPH_to_METERSPERSECOND = 0.447;
     if([GLAutoStop shared].stopped) {
         return;
     }
-    
+
+    // Only continuous updates arrive often enough to keep pushing the reminder back. With
+    // significant changes only, visits only, or tracking mode Off, it would fire while
+    // everything is working, so cancel any reminder left from an earlier mode instead.
+    BOOL continuousUpdates = self.tripInProgress || self.trackingMode == kGLTrackingModeStandard || self.trackingMode == kGLTrackingModeStandardAndSignificant;
+    if(!continuousUpdates) {
+        [self cancelLocalNotification];
+        return;
+    }
+
     int scheduleRateLimit = 60;
     int reminderIntervalSeconds = 600;
     
