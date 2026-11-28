@@ -242,13 +242,21 @@ import UserNotifications
         }
 
         // Location updates only need restarting when this kind's settings are the ones in use, and
-        // never when tracking is off: picking a profile doesn't turn tracking on
+        // never when tracking is off: picking a profile doesn't turn tracking on. Visits are the
+        // exception: they are monitored during trips too, so a tracking profile that changes them
+        // during a trip restarts the updates, which keeps using the trip's settings.
         let manager: GLManager = GLManager.shared()
-        let needsRestart = ProfileStore.restartKeys.contains { key in
+        let changed: (String) -> Bool = { key in
             guard let value = profile.settings[key] else { return false }
             return before[key] != value
         }
-        if needsRestart && manager.trackingEnabled && manager.tripInProgress() == (kind == .trip) {
+        var needsRestart = false
+        if manager.tripInProgress() == (kind == .trip) {
+            needsRestart = ProfileStore.restartKeys.contains(where: changed)
+        } else if kind == .tracking {
+            needsRestart = changed("visit_tracking")
+        }
+        if needsRestart && manager.trackingEnabled {
             manager.startAllUpdates()
         }
 
