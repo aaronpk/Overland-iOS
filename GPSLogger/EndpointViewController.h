@@ -8,17 +8,8 @@
 
 #import <UIKit/UIKit.h>
 
-@interface EndpointViewController : UIViewController
-
-@property (strong, nonatomic) IBOutlet UITextField *apiEndpointField;
-@property (strong, nonatomic) IBOutlet UITextField *accessTokenField;
-@property (strong, nonatomic) IBOutlet UITextField *deviceIdField;
-@property (strong, nonatomic) IBOutlet UIButton *customHeadersButton;
-@property (strong, nonatomic) IBOutlet UIStackView *stackView;
-@property (strong, nonatomic) IBOutlet UILabel *endpointLabel;
-@property (strong, nonatomic) IBOutlet UILabel *accessTokenLabel;
-@property (strong, nonatomic) IBOutlet UITextView *infoTextView;
-
-- (IBAction)customHeadersButtonTapped:(UIButton *)sender;
+// The Server URL screen, pushed from Settings: where the location data goes, a server or files in
+// iCloud Drive, and the server's URL, access token and custom headers
+@interface EndpointViewController : UITableViewController
 
 @end

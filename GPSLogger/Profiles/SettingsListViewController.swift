@@ -216,9 +216,7 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
         tableView.deselectRow(at: indexPath, animated: true)
         switch sections[indexPath.section].rows[indexPath.row] {
         case .serverURL:
-            if let serverURL = storyboard?.instantiateViewController(withIdentifier: "serverURL") {
-                navigationController?.pushViewController(serverURL, animated: true)
-            }
+            navigationController?.pushViewController(EndpointViewController(style: .insetGrouped), animated: true)
         case .requestPermission:
             manager.requestAuthorizationPermission()
         case .wifiZones:

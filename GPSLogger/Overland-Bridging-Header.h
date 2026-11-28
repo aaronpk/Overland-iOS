@@ -5,3 +5,4 @@
 #import "GLManager.h"
 #import "GLTripActions.h"
 #import "WifiZoneViewController.h"
+#import "EndpointViewController.h"

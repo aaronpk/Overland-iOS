@@ -10,16 +10,32 @@
 #import "GLManager.h"
 #import "CustomHeadersViewController.h"
 
-@interface EndpointViewController ()
+typedef NS_ENUM(NSInteger, EndpointSection) {
+    EndpointSectionDestination,
+    EndpointSectionURL,
+    EndpointSectionAccessToken,
+    EndpointSectionCustomHeaders,
+    EndpointSectionFiles,
+    EndpointSectionDeviceId,
+};
+
+@interface EndpointViewController () <UITextFieldDelegate>
 
 // Edits from the custom headers screen are held here until the save button is tapped
 @property (strong, nonatomic) NSArray *pendingCustomHeaders;
 
+@property (strong, nonatomic) UITextField *apiEndpointField;
+@property (strong, nonatomic) UITextField *accessTokenField;
+@property (strong, nonatomic) UITextField *deviceIdField;
+
 // Choosing between a server and iCloud Drive
 @property (strong, nonatomic) UISegmentedControl *destinationControl;
-@property (strong, nonatomic) UILabel *fileModeLabel;
 @property (strong, nonatomic) UISegmentedControl *fileModeControl;
-@property (copy, nonatomic) NSString *serverInfoText;
+
+// The sections shown for the chosen destination, as EndpointSection numbers
+@property (strong, nonatomic) NSArray<NSNumber *> *sections;
+// Save was tapped with a URL that isn't one
+@property (nonatomic) BOOL urlIsInvalid;
 
 @end
 
@@ -27,8 +43,8 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.pendingCustomHeaders = [[GLManager sharedManager] customHeaders];
-    self.serverInfoText = self.infoTextView.text;
+    GLManager *manager = [GLManager sharedManager];
+    self.pendingCustomHeaders = [manager customHeaders];
 
     // Pushed from Settings. Going back without tapping Save leaves the settings as they were.
     self.title = @"Server URL";
@@ -36,34 +52,53 @@
                                                                                             target:self
                                                                                             action:@selector(saveButtonWasTapped:)];
 
-    // Add the destination choice above the server fields, styled like the other field labels
     self.destinationControl = [[UISegmentedControl alloc] initWithItems:@[@"Server", @"iCloud Drive"]];
     [self.destinationControl addTarget:self action:@selector(destinationWasChanged:) forControlEvents:UIControlEventValueChanged];
-    self.fileModeLabel = [self fieldLabelWithText:@"FILES"];
+    self.destinationControl.selectedSegmentIndex = manager.savesToICloudDrive ? 1 : 0;
+
     self.fileModeControl = [[UISegmentedControl alloc] initWithItems:@[@"One per day", @"Trips only"]];
     [self.fileModeControl addTarget:self action:@selector(fileModeWasChanged:) forControlEvents:UIControlEventValueChanged];
+    self.fileModeControl.selectedSegmentIndex = (manager.cloudFileMode == GLCloudFileModeTrips) ? 1 : 0;
 
-    NSArray *views = @[[self fieldLabelWithText:@"DESTINATION"], self.destinationControl, self.fileModeLabel, self.fileModeControl];
-    for (NSUInteger i = 0; i < views.count; i++) {
-        [self.stackView insertArrangedSubview:views[i] atIndex:i];
-    }
-    [self.stackView setCustomSpacing:12 afterView:self.destinationControl];
-    [self.stackView setCustomSpacing:12 afterView:self.fileModeControl];
+    self.apiEndpointField = [self textFieldWithPlaceholder:@"https://example.com/api"];
+    self.apiEndpointField.keyboardType = UIKeyboardTypeURL;
+    self.apiEndpointField.textContentType = UITextContentTypeURL;
+    self.apiEndpointField.text = manager.apiEndpointURL;
+
+    self.accessTokenField = [self textFieldWithPlaceholder:@"recommended"];
+    self.accessTokenField.textContentType = UITextContentTypePassword;
+    self.accessTokenField.text = manager.apiAccessToken;
+
+    self.deviceIdField = [self textFieldWithPlaceholder:@"optional"];
+    self.deviceIdField.text = manager.deviceId;
+
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
 
     // Check iCloud Drive again when coming back from the Settings app
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateVisibleFields) name:UISceneDidActivateNotification object:nil];
 
-    self.destinationControl.selectedSegmentIndex = [GLManager sharedManager].savesToICloudDrive ? 1 : 0;
-    self.fileModeControl.selectedSegmentIndex = ([GLManager sharedManager].cloudFileMode == GLCloudFileModeTrips) ? 1 : 0;
     [self updateVisibleFields];
 }
 
-- (UILabel *)fieldLabelWithText:(NSString *)text {
-    UILabel *label = [[UILabel alloc] init];
-    label.text = text;
-    label.font = [UIFont systemFontOfSize:14];
-    label.textAlignment = NSTextAlignmentCenter;
-    return label;
+- (UITextField *)textFieldWithPlaceholder:(NSString *)placeholder {
+    UITextField *field = [[UITextField alloc] init];
+    field.placeholder = placeholder;
+    field.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    field.adjustsFontForContentSizeCategory = YES;
+    field.autocorrectionType = UITextAutocorrectionTypeNo;
+    field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    field.spellCheckingType = UITextSpellCheckingTypeNo;
+    field.smartDashesType = UITextSmartDashesTypeNo;
+    field.smartQuotesType = UITextSmartQuotesTypeNo;
+    field.returnKeyType = UIReturnKeyDone;
+    field.clearButtonMode = UITextFieldViewModeWhileEditing;
+    field.delegate = self;
+    return field;
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)textField {
+    [textField resignFirstResponder];
+    return YES;
 }
 
 - (BOOL)iCloudDriveSelected {
@@ -81,94 +116,176 @@
 
 // The server fields only apply when sending to a server. The device ID applies to both.
 - (void)updateVisibleFields {
-    BOOL iCloud = [self iCloudDriveSelected];
-    for (UIView *view in @[self.endpointLabel, self.apiEndpointField, self.accessTokenLabel, self.accessTokenField, self.customHeadersButton]) {
-        view.hidden = iCloud;
-    }
-    self.fileModeLabel.hidden = !iCloud;
-    self.fileModeControl.hidden = !iCloud;
-
-    if (iCloud) {
-        NSString *files = (self.fileModeControl.selectedSegmentIndex == 1)
-            ? @"Only points recorded during trips are saved, in one file per trip in the Trips folder, named by when the trip started."
-            : @"Points are saved in one file per day, by the UTC date, such as 2026/10/2026-10-19.geojson.";
-        NSString *availability = [GLCloudFileWriter isAvailable] ? @"" : @"⚠️ iCloud Drive isn't available on this device right now.\n\n";
-        self.infoTextView.text = [NSString stringWithFormat:@"%@This app can save its location data to GeoJSON files in iCloud Drive instead of sending it to a server. The files appear in the Overland folder in iCloud Drive, in the Files app and on your other devices.\n\nTo use iCloud Drive: %@\n\n%@\n\nYou can optionally add a Device ID to identify this device. This string will be included in the properties of each point.", availability, [GLCloudFileWriter setupInstructions], files];
+    if ([self iCloudDriveSelected]) {
+        self.sections = @[@(EndpointSectionDestination), @(EndpointSectionFiles), @(EndpointSectionDeviceId)];
     } else {
-        self.infoTextView.text = self.serverInfoText;
+        self.sections = @[@(EndpointSectionDestination), @(EndpointSectionURL), @(EndpointSectionAccessToken),
+                          @(EndpointSectionCustomHeaders), @(EndpointSectionDeviceId)];
     }
+    [self.tableView reloadData];
 }
 
-- (void)viewWillAppear:(BOOL)animated {
-    self.apiEndpointField.text = [GLManager sharedManager].apiEndpointURL;
-    self.accessTokenField.text = [GLManager sharedManager].apiAccessToken;
-    self.deviceIdField.text = [GLManager sharedManager].deviceId;
-    self.apiEndpointField.backgroundColor = [UIColor clearColor];
-
-    self.customHeadersButton.backgroundColor = [self.customHeadersButton.tintColor colorWithAlphaComponent:0.12];
-    self.customHeadersButton.layer.cornerRadius = 8;
-    self.customHeadersButton.clipsToBounds = YES;
-
-    [self updateCustomHeadersButtonTitle];
-}
-
-- (void)updateCustomHeadersButtonTitle {
-    NSArray *headers = self.pendingCustomHeaders;
-    if (headers.count > 0) {
-        [self.customHeadersButton setTitle:[NSString stringWithFormat:@"Custom Headers (%lu)", (unsigned long)headers.count] forState:UIControlStateNormal];
-    } else {
-        [self.customHeadersButton setTitle:@"Custom Headers" forState:UIControlStateNormal];
-    }
-}
+#pragma mark - Saving
 
 - (void)saveButtonWasTapped:(id)sender {
+    [self.view endEditing:YES];
+    GLManager *manager = [GLManager sharedManager];
+
     if ([self iCloudDriveSelected]) {
         // The server settings are kept, so switching back to the server restores them
-        [[GLManager sharedManager] saveNewDeviceId:self.deviceIdField.text];
-        [GLManager sharedManager].savesToICloudDrive = YES;
-        [GLManager sharedManager].cloudFileMode = (self.fileModeControl.selectedSegmentIndex == 1) ? GLCloudFileModeTrips : GLCloudFileModeDaily;
-        [[NSNotificationCenter defaultCenter] postNotificationName:GLSettingsChangedNotification object:self];
-        [self.navigationController popViewControllerAnimated:YES];
+        [manager saveNewDeviceId:self.deviceIdField.text];
+        manager.savesToICloudDrive = YES;
+        manager.cloudFileMode = (self.fileModeControl.selectedSegmentIndex == 1) ? GLCloudFileModeTrips : GLCloudFileModeDaily;
+        [self finishSaving];
         return;
     }
-    [GLManager sharedManager].savesToICloudDrive = NO;
 
-    NSURL *newURL = [NSURL URLWithString:self.apiEndpointField.text];
-
-    if(newURL != nil && ([newURL.scheme isEqualToString:@"https"] || [newURL.scheme isEqualToString:@"http"])) {
-        self.apiEndpointField.backgroundColor = [UIColor clearColor];
-
-        [[GLManager sharedManager] saveNewDeviceId:self.deviceIdField.text];
-        [[GLManager sharedManager] saveNewAPIEndpoint:self.apiEndpointField.text andAccessToken:self.accessTokenField.text];
-        [[GLManager sharedManager] saveCustomHeaders:self.pendingCustomHeaders];
-
-        [[NSNotificationCenter defaultCenter] postNotificationName:GLSettingsChangedNotification object:self];
-
-        [self.navigationController popViewControllerAnimated:YES];
-    } else if(self.apiEndpointField.text.length == 0) {
-
-        [[GLManager sharedManager] saveNewDeviceId:self.deviceIdField.text];
-        [[GLManager sharedManager] saveNewAPIEndpoint:nil andAccessToken:nil];
-        [[GLManager sharedManager] saveCustomHeaders:self.pendingCustomHeaders];
-
-        [[NSNotificationCenter defaultCenter] postNotificationName:GLSettingsChangedNotification object:self];
-
-        [self.navigationController popViewControllerAnimated:YES];
-    } else {
-        self.apiEndpointField.backgroundColor = [UIColor colorWithRed:1.0 green:0.82 blue:0.82 alpha:1.0];
+    NSString *endpoint = self.apiEndpointField.text ?: @"";
+    NSURL *newURL = [NSURL URLWithString:endpoint];
+    BOOL valid = newURL != nil && ([newURL.scheme isEqualToString:@"https"] || [newURL.scheme isEqualToString:@"http"]);
+    if (!valid && endpoint.length > 0) {
+        self.urlIsInvalid = YES;
+        [self.tableView reloadData];
+        return;
     }
+
+    manager.savesToICloudDrive = NO;
+    [manager saveNewDeviceId:self.deviceIdField.text];
+    if (endpoint.length > 0) {
+        [manager saveNewAPIEndpoint:endpoint andAccessToken:self.accessTokenField.text];
+    } else {
+        [manager saveNewAPIEndpoint:nil andAccessToken:nil];
+    }
+    [manager saveCustomHeaders:self.pendingCustomHeaders];
+    [self finishSaving];
 }
 
-- (IBAction)customHeadersButtonTapped:(UIButton *)sender {
+- (void)finishSaving {
+    [[NSNotificationCenter defaultCenter] postNotificationName:GLSettingsChangedNotification object:self];
+    [self.navigationController popViewControllerAnimated:YES];
+}
+
+- (void)showCustomHeaders {
     CustomHeadersViewController *vc = [[CustomHeadersViewController alloc] initWithStyle:UITableViewStylePlain];
     vc.initialHeaders = self.pendingCustomHeaders;
     __weak EndpointViewController *weakSelf = self;
     vc.completionHandler = ^(NSArray *headers) {
         weakSelf.pendingCustomHeaders = headers;
-        [weakSelf updateCustomHeadersButtonTitle];
+        [weakSelf.tableView reloadData];
     };
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
     [self presentViewController:nav animated:YES completion:nil];
+}
+
+#pragma mark - Table
+
+- (EndpointSection)sectionAtIndex:(NSInteger)index {
+    return (EndpointSection)self.sections[index].integerValue;
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    return self.sections.count;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return 1;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    switch ([self sectionAtIndex:section]) {
+        case EndpointSectionDestination: return @"Destination";
+        case EndpointSectionURL: return @"Receiver Endpoint URL";
+        case EndpointSectionAccessToken: return @"Access Token";
+        case EndpointSectionCustomHeaders: return nil;
+        case EndpointSectionFiles: return @"Files";
+        case EndpointSectionDeviceId: return @"Device ID";
+    }
+    return nil;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    switch ([self sectionAtIndex:section]) {
+        case EndpointSectionDestination:
+            if ([self iCloudDriveSelected]) {
+                NSString *availability = [GLCloudFileWriter isAvailable] ? @"" : @"⚠️ iCloud Drive isn't available on this device right now.\n\n";
+                return [NSString stringWithFormat:@"%@This app can save its location data to GeoJSON files in iCloud Drive instead of sending it to a server. The files appear in the Overland folder in iCloud Drive, in the Files app and on your other devices.\n\nTo use iCloud Drive: %@", availability, [GLCloudFileWriter setupInstructions]];
+            }
+            return @"This app can send its location data to a server of your choosing. For details on the format of the data it sends, visit overland.p3k.app.";
+        case EndpointSectionURL:
+            if (self.urlIsInvalid) {
+                return @"⚠️ Enter a URL that starts with https:// or http://, or leave it empty.";
+            }
+            return @"The app sends its data to this URL.";
+        case EndpointSectionAccessToken:
+            return @"Recommended. It is sent to the endpoint in the Authorization HTTP header.";
+        case EndpointSectionCustomHeaders:
+            return @"Other HTTP headers to send with each request.";
+        case EndpointSectionFiles:
+            return (self.fileModeControl.selectedSegmentIndex == 1)
+                ? @"Only points recorded during trips are saved, in one file per trip in the Trips folder, named by when the trip started."
+                : @"Points are saved in one file per day, by the UTC date, such as 2026/10/2026-10-19.geojson.";
+        case EndpointSectionDeviceId:
+            return [self iCloudDriveSelected]
+                ? @"Optional. Identifies this device. It is included in the properties of each point."
+                : @"Optional. Identifies this device. It is included in the payload of each record.";
+    }
+    return nil;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    switch ([self sectionAtIndex:indexPath.section]) {
+        case EndpointSectionDestination:
+            [self addControl:self.destinationControl toCell:cell];
+            break;
+        case EndpointSectionURL:
+            [self addControl:self.apiEndpointField toCell:cell];
+            break;
+        case EndpointSectionAccessToken:
+            [self addControl:self.accessTokenField toCell:cell];
+            break;
+        case EndpointSectionCustomHeaders: {
+            UIListContentConfiguration *content = [UIListContentConfiguration valueCellConfiguration];
+            content.text = @"Custom Headers";
+            NSUInteger count = self.pendingCustomHeaders.count;
+            content.secondaryText = count > 0 ? [NSString stringWithFormat:@"%lu", (unsigned long)count] : @"None";
+            cell.contentConfiguration = content;
+            cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+            break;
+        }
+        case EndpointSectionFiles:
+            [self addControl:self.fileModeControl toCell:cell];
+            break;
+        case EndpointSectionDeviceId:
+            [self addControl:self.deviceIdField toCell:cell];
+            break;
+    }
+    return cell;
+}
+
+// Fills the cell with a text field, or with a segmented control and some space around it
+- (void)addControl:(UIView *)control toCell:(UITableViewCell *)cell {
+    BOOL isField = [control isKindOfClass:[UITextField class]];
+    CGFloat inset = isField ? 0 : 8;
+    control.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:control];
+    UILayoutGuide *margins = cell.contentView.layoutMarginsGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [control.leadingAnchor constraintEqualToAnchor:margins.leadingAnchor],
+        [control.trailingAnchor constraintEqualToAnchor:margins.trailingAnchor],
+        [control.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:inset],
+        [control.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-inset],
+        [control.heightAnchor constraintGreaterThanOrEqualToConstant:(isField ? 44 : 32)],
+    ]];
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if ([self sectionAtIndex:indexPath.section] == EndpointSectionCustomHeaders) {
+        [self showCustomHeaders];
+    }
 }
 
 @end
