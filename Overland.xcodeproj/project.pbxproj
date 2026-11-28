@@ -35,6 +35,7 @@
 		0FA3AA08AB12CD34EF560008 /* TripModeIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3AA07AB12CD34EF560007 /* TripModeIcons.swift */; };
 		0FA3AA0CAB12CD34EF56000C /* SettingsSliders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3AA0BAB12CD34EF56000B /* SettingsSliders.swift */; };
 		0FA3AA0EAB12CD34EF56000E /* AutoStop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3AA0DAB12CD34EF56000D /* AutoStop.swift */; };
+		0FA3AB02AB12CD34EF560002 /* TrackingReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3AB01AB12CD34EF560001 /* TrackingReminder.swift */; };
 		0FA3AA10AB12CD34EF560010 /* TripEndPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3AA0FAB12CD34EF56000F /* TripEndPrompt.swift */; };
 		0FA3AA12AB12CD34EF560012 /* MapPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3AA11AB12CD34EF560011 /* MapPath.swift */; };
 		0FA3AA14AB12CD34EF560014 /* FullMapViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3AA13AB12CD34EF560013 /* FullMapViewController.swift */; };
@@ -132,6 +133,7 @@
 		0FA3AA07AB12CD34EF560007 /* TripModeIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripModeIcons.swift; sourceTree = "<group>"; };
 		0FA3AA0BAB12CD34EF56000B /* SettingsSliders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSliders.swift; sourceTree = "<group>"; };
 		0FA3AA0DAB12CD34EF56000D /* AutoStop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoStop.swift; sourceTree = "<group>"; };
+		0FA3AB01AB12CD34EF560001 /* TrackingReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingReminder.swift; sourceTree = "<group>"; };
 		0FA3AA0FAB12CD34EF56000F /* TripEndPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripEndPrompt.swift; sourceTree = "<group>"; };
 		0FA3AA11AB12CD34EF560011 /* MapPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPath.swift; sourceTree = "<group>"; };
 		0FA3AA13AB12CD34EF560013 /* FullMapViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullMapViewController.swift; sourceTree = "<group>"; };
@@ -356,6 +358,7 @@
 				0FA3AA07AB12CD34EF560007 /* TripModeIcons.swift */,
 				0FA3AA0BAB12CD34EF56000B /* SettingsSliders.swift */,
 				0FA3AA0DAB12CD34EF56000D /* AutoStop.swift */,
+				0FA3AB01AB12CD34EF560001 /* TrackingReminder.swift */,
 				0FA3AA0FAB12CD34EF56000F /* TripEndPrompt.swift */,
 				0FA3AA11AB12CD34EF560011 /* MapPath.swift */,
 				0FA3AA13AB12CD34EF560013 /* FullMapViewController.swift */,
@@ -618,6 +621,7 @@
 				0FA3AA08AB12CD34EF560008 /* TripModeIcons.swift in Sources */,
 				0FA3AA0CAB12CD34EF56000C /* SettingsSliders.swift in Sources */,
 				0FA3AA0EAB12CD34EF56000E /* AutoStop.swift in Sources */,
+				0FA3AB02AB12CD34EF560002 /* TrackingReminder.swift in Sources */,
 				0FA3AA10AB12CD34EF560010 /* TripEndPrompt.swift in Sources */,
 				0FA3AA12AB12CD34EF560012 /* MapPath.swift in Sources */,
 				0FA3AA14AB12CD34EF560014 /* FullMapViewController.swift in Sources */,
