@@ -164,6 +164,52 @@ import UserNotifications
         notify()
     }
 
+    // MARK: Settings from the server
+
+    // Called with the "main" and "trip" parts of the "set" in a server's response. What the server
+    // sent goes into the Remote profile of that kind, on top of what it sent before. The first
+    // time, it goes on top of the active profile, since servers usually send only a few settings.
+    //
+    // The Remote profile becomes the active one only when this changes it. A server that repeats
+    // the same settings in every response doesn't undo the user's choice of another profile.
+    @objc(applyServerSettingsForTracking:trip:)
+    func applyServerSettings(tracking: [String: Any]?, trip: [String: Any]?) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { self.applyServerSettings(tracking: tracking, trip: trip) }
+            return
+        }
+        guard started else { return }
+        adoptLiveSettings()
+
+        var changed = false
+        for (kind, external) in [(ProfileKind.tracking, tracking), (ProfileKind.trip, trip)] {
+            guard let external else { continue }
+            let sent = kind.settings(fromExternal: external)
+            guard !sent.isEmpty else { continue }
+
+            let index = profiles.firstIndex { $0.kind == kind && $0.isRemote }
+            let base = index.map { profiles[$0].settings } ?? activeProfile(of: kind)?.settings
+            let settings = kind.normalized(sent, base: base)
+
+            var remote: TrackingProfile
+            if let index {
+                guard profiles[index].settings != settings else { continue }
+                profiles[index].settings = settings
+                remote = profiles[index]
+            } else {
+                remote = TrackingProfile(name: TrackingProfile.remoteName, kind: kind, isRemote: true, settings: settings)
+                profiles.append(remote)
+            }
+            persist()
+            defaults.set(remote.id, forKey: ProfileStore.activeKey(kind))
+            apply(remote, byUser: false)
+            changed = true
+        }
+        if changed {
+            notify()
+        }
+    }
+
     // Copies settings that were changed outside of this class into the active profiles
     func adoptLiveSettings() {
         guard started, !applying else { return }
