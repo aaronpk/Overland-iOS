@@ -61,7 +61,6 @@ static NSString *const GLDestinationDefaultsName = @"GLDestinationDefaults";
 static NSString *const GLCloudFileModeDefaultsName = @"GLCloudFileModeDefaults";
 
 static NSString *const GLPurgeQueueOnNextLaunchDefaultsName = @"GLPurgeQueueOnNextLaunch";
-static NSString *const GLLastScheduledNotificationDateDefaultsName = @"GLLastScheduledNotificationDateDefaults";
 
 /* During-Trip Defaults */
 static NSString *const GLTripDesiredAccuracyDefaultsName = @"GLTripDesiredAccuracyDefaults";

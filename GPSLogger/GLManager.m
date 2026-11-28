@@ -39,8 +39,6 @@
 @property (strong, nonatomic) LOLDatabase *db;
 @property (strong, nonatomic) FMDatabase *tripdb;
 
-@property (strong, nonatomic) NSDate *lastScheduledNotificationDate;
-
 @end
 
 @implementation GLManager
@@ -813,7 +811,8 @@ const double MPH_to_METERSPERSECOND = 0.447;
         self.lastLocation = self.locationManager.location;
     }
     
-    [self scheduleLocalNotification];
+    // Updates are running again, so they're no longer paused
+    [[GLTrackingReminder shared] updatesResumed];
 }
 
 - (void)disableTracking {
@@ -894,73 +893,16 @@ const double MPH_to_METERSPERSECOND = 0.447;
 #pragma mark - Scheduled local notifications
 
 - (void)scheduleLocalNotification {
-    // Schedule a local notification for 10 minutes into the future to remind the user to launch the app.
-    // We'll cancel the notification when we get an update from the system, so this should only
-    // run if the app is shut down for some reason.
-
-    // Auto-stop stopped updates on purpose, so there's nothing to remind about. Significant
-    // location changes still arrive here while it's stopped.
-    if([GLAutoStop shared].stopped) {
-        return;
-    }
-
-    // Only continuous updates arrive often enough to keep pushing the reminder back. With
-    // significant changes only, visits only, or tracking mode Off, it would fire while
-    // everything is working, so cancel any reminder left from an earlier mode instead.
-    BOOL continuousUpdates = self.tripInProgress || self.trackingMode == kGLTrackingModeStandard || self.trackingMode == kGLTrackingModeStandardAndSignificant;
-    if(!continuousUpdates) {
-        [self cancelLocalNotification];
-        return;
-    }
-
-    int scheduleRateLimit = 60;
-    int reminderIntervalSeconds = 600;
-    
-    // Only do this at most once a minute so we don't hammer the system with scheduled notification requests
-    NSDate *lastScheduled = self.lastScheduledNotificationDate;
-    if(lastScheduled != nil && [lastScheduled timeIntervalSinceNow] > -1 * scheduleRateLimit) {
-        return;
-    }
-    
-    [self cancelLocalNotification];
-    
-    UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
-    content.title = [NSString localizedUserNotificationStringForKey:@"Overland" arguments:nil];
-    content.body = [NSString localizedUserNotificationStringForKey:@"Location updates were stopped. Launch the app to resume."
-                arguments:nil];
-    content.sound = [UNNotificationSound defaultSound];
-    
-    UNTimeIntervalNotificationTrigger* trigger = [UNTimeIntervalNotificationTrigger
-                triggerWithTimeInterval:reminderIntervalSeconds repeats:NO];
-    UNNotificationRequest* request = [UNNotificationRequest requestWithIdentifier:@"reminder"
-                content:content trigger:trigger];
-     
-    UNUserNotificationCenter* center = [UNUserNotificationCenter currentNotificationCenter];
-    [center addNotificationRequest:request withCompletionHandler:^(NSError * _Nullable error) {
-        self.lastScheduledNotificationDate = NSDate.now;
-    }];
+    // The "Location updates were stopped" reminder warns when tracking should be running but iOS
+    // has stopped the app. GLTrackingReminder decides whether it applies right now, and keeps
+    // pushing it back while the app is running.
+    [[GLTrackingReminder shared] refresh];
 }
 
 - (void)cancelLocalNotification {
-    // This makes a synchronous call to the notification service, so keep it off the main thread.
-    // Otherwise a slow or unresponsive service blocks app launch.
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        UNUserNotificationCenter* center = [UNUserNotificationCenter currentNotificationCenter];
-        [center removePendingNotificationRequestsWithIdentifiers:@[@"reminder"]];
-    });
+    // The reminder is cancelled when the current state doesn't call for it
+    [[GLTrackingReminder shared] refresh];
 }
-
-- (NSDate *)lastScheduledNotificationDate {
-    if([self defaultsKeyExists:GLLastScheduledNotificationDateDefaultsName]) {
-        return (NSDate *)[[NSUserDefaults standardUserDefaults] objectForKey:GLLastScheduledNotificationDateDefaultsName];
-    } else {
-        return nil;
-    }
-}
-- (void)setLastScheduledNotificationDate:(NSDate *)date {
-    [[NSUserDefaults standardUserDefaults] setObject:date forKey:GLLastScheduledNotificationDateDefaultsName];
-}
-
 
 #pragma mark - Trips
 
@@ -1151,6 +1093,8 @@ const double MPH_to_METERSPERSECOND = 0.447;
     if(!autopause && self.trackingEnabled) {
         [self enableTracking];
     }
+    // The trip no longer counts towards the "tracking stopped" reminder
+    [self scheduleLocalNotification];
 
     // Send after the trip record is written so it goes out with this batch
     if(![GLWifiOnlySending shared].waitingForWifi) {
@@ -2206,6 +2150,9 @@ const double MPH_to_METERSPERSECOND = 0.447;
     if(![GLAutoStop shared].active) {
         [self notify:@"Location updates paused" withTitle:@"Paused"];
     }
+
+    // A pause is expected, so the reminder that tracking has stopped shouldn't follow it
+    [[GLTrackingReminder shared] updatesPaused];
     
     [self finishPausingUpdates];
 }
@@ -2287,6 +2234,7 @@ const double MPH_to_METERSPERSECOND = 0.447;
     if(![GLAutoStop shared].active) {
         [self notify:@"Location updates resumed" withTitle:@"Resumed"];
     }
+    [[GLTrackingReminder shared] updatesResumed];
 }
 
 #pragma mark - AppDelegate Methods
