@@ -33,6 +33,41 @@ The documentation is on the website:
 
 See [Settings](https://overland.p3k.app/settings) on the website.
 
+### Tracking Profiles
+
+The tracking options are saved as named profiles. The Settings tab lists tracking profiles, used while no trip is in progress, and the Trip Settings tab lists trip profiles, used during a trip. One profile in each list is active. To switch, swipe a profile to the right and tap Use. Tap a profile to change its settings.
+
+Settings sent by your server (see Configuration by Server Response below) are kept in a profile named Remote, one in each list. It becomes the active profile whenever the server sends settings that differ from what it sent before. If you switch to another profile, the app stays on it until then.
+
+#### Sharing a profile
+
+Swipe a profile to the left and tap Share to send it by AirDrop or Messages or save it to iCloud Drive. Opening a shared profile adds it to the list, after asking. It is never switched to automatically.
+
+A profile is a JSON file with the extension `.overlandprofile`:
+
+```json
+{
+  "overland_profile": 1,
+  "kind": "trip",
+  "name": "Bike Ride",
+  "settings": {
+    "desired_accuracy": "best",
+    "activity_type": "fitness",
+    "min_distance": 10
+  }
+}
+```
+
+`kind` is `tracking` or `trip`. The keys and values in `settings` are the ones a server uses in the `main` (tracking) and `trip` parts of its response, and settings that are left out get their default value.
+
+The same profile can be written as a link, with the settings in the query, to put on a web page or in a QR code:
+
+```
+overland://profile?kind=trip&name=Bike%20Ride&desired_accuracy=best&activity_type=fitness&min_distance=10
+```
+
+The share sheet's Copy Link action copies a profile's link.
+
 ## API
 
 See [API](https://overland.p3k.app/api) on the website.
