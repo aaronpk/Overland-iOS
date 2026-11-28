@@ -35,7 +35,7 @@ See [Settings](https://overland.p3k.app/settings) on the website.
 
 ### Tracking Profiles
 
-The tracking options are saved as named profiles. The Settings tab lists tracking profiles, used while no trip is in progress, and the Trip Settings tab lists trip profiles, used during a trip. One profile in each list is active. To switch, swipe a profile to the right and tap Use. Tap a profile to change its settings.
+The tracking options are saved as named profiles. The Settings tab lists tracking profiles, used while no trip is in progress, and the Trip Settings tab lists trip profiles, used during a trip. One profile in each list is active. To switch, swipe a profile to the right and tap Use. Swipe it to the left to edit, share, copy or delete it.
 
 Settings sent by your server (see Configuration by Server Response below) are kept in a profile named Remote, one in each list. It becomes the active profile whenever the server sends settings that differ from what it sent before. If you switch to another profile, the app stays on it until then.
 

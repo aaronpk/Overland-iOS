@@ -60,7 +60,10 @@ extension TripModeStore {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Trip Modes"
-        navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(done))
+        // Trip Settings pushes this screen, and the Trip Mode sheet presents it with a Done button
+        if navigationController?.viewControllers.first === self {
+            navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(done))
+        }
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(addMode)),
             editButtonItem,

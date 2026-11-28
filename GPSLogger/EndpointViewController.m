@@ -30,11 +30,11 @@
     self.pendingCustomHeaders = [[GLManager sharedManager] customHeaders];
     self.serverInfoText = self.infoTextView.text;
 
-    // On iOS 26 the Done item is a prominent checkmark
+    // Pushed from Settings. Going back without tapping Save leaves the settings as they were.
     self.title = @"Server URL";
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                                                                                           target:self
-                                                                                           action:@selector(saveButtonWasTapped:)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSave
+                                                                                            target:self
+                                                                                            action:@selector(saveButtonWasTapped:)];
 
     // Add the destination choice above the server fields, styled like the other field labels
     self.destinationControl = [[UISegmentedControl alloc] initWithItems:@[@"Server", @"iCloud Drive"]];
@@ -128,7 +128,7 @@
         [GLManager sharedManager].savesToICloudDrive = YES;
         [GLManager sharedManager].cloudFileMode = (self.fileModeControl.selectedSegmentIndex == 1) ? GLCloudFileModeTrips : GLCloudFileModeDaily;
         [[NSNotificationCenter defaultCenter] postNotificationName:GLSettingsChangedNotification object:self];
-        [self dismissViewControllerAnimated:YES completion:nil];
+        [self.navigationController popViewControllerAnimated:YES];
         return;
     }
     [GLManager sharedManager].savesToICloudDrive = NO;
@@ -144,7 +144,7 @@
 
         [[NSNotificationCenter defaultCenter] postNotificationName:GLSettingsChangedNotification object:self];
 
-        [self dismissViewControllerAnimated:YES completion:nil];
+        [self.navigationController popViewControllerAnimated:YES];
     } else if(self.apiEndpointField.text.length == 0) {
 
         [[GLManager sharedManager] saveNewDeviceId:self.deviceIdField.text];
@@ -153,7 +153,7 @@
 
         [[NSNotificationCenter defaultCenter] postNotificationName:GLSettingsChangedNotification object:self];
 
-        [self dismissViewControllerAnimated:YES completion:nil];
+        [self.navigationController popViewControllerAnimated:YES];
     } else {
         self.apiEndpointField.backgroundColor = [UIColor colorWithRed:1.0 green:0.82 blue:0.82 alpha:1.0];
     }

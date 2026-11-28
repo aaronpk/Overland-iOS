@@ -80,8 +80,8 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
                 footer: (kind == .tracking
                     ? "The active profile's settings are used while no trip is in progress."
                     : "The active profile's settings are used while a trip is in progress.")
-                    + " To switch, swipe a profile to the right and tap Use. Tap a profile to change it,"
-                    + " or swipe it to the left to share, duplicate or delete it.",
+                    + " To switch, swipe a profile to the right and tap Use."
+                    + " Swipe it to the left to edit, share, copy or delete it.",
                 rows: store.profiles(of: kind).map { .profile($0) })
     }
 
@@ -170,9 +170,10 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
                 content.secondaryText = "Sent by your server"
             }
             content.secondaryTextProperties.color = .secondaryLabel
-            content.image = UIImage(systemName: active ? "checkmark.circle.fill" : "circle")
-            content.imageProperties.tintColor = active ? view.tintColor : .tertiaryLabel
-            cell.accessoryType = .disclosureIndicator
+            // Tapping a profile does nothing: everything is behind a swipe. The active one has a
+            // plain checkmark, which doesn't look like something to tap.
+            cell.accessoryType = active ? .checkmark : .none
+            cell.selectionStyle = .none
             cell.accessibilityValue = active ? "Active" : nil
         case .sendOnlyOnWifi:
             content.text = "Send only on Wi-Fi"
@@ -215,15 +216,13 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
         tableView.deselectRow(at: indexPath, animated: true)
         switch sections[indexPath.section].rows[indexPath.row] {
         case .serverURL:
-            if let sheet = storyboard?.instantiateViewController(withIdentifier: "serverURL") {
-                present(sheet, animated: true)
+            if let serverURL = storyboard?.instantiateViewController(withIdentifier: "serverURL") {
+                navigationController?.pushViewController(serverURL, animated: true)
             }
         case .requestPermission:
             manager.requestAuthorizationPermission()
-        case .profile(let profile):
-            navigationController?.pushViewController(ProfileEditViewController(profile: profile), animated: true)
         case .wifiZones:
-            presentSheet(WifiZoneViewController(style: .insetGrouped))
+            navigationController?.pushViewController(WifiZoneViewController(style: .insetGrouped), animated: true)
         case .privacy:
             if let url = URL(string: "https://overland.p3k.app/privacy") {
                 present(SFSafariViewController(url: url), animated: true)
@@ -233,14 +232,10 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
                 present(tipJar, animated: true)
             }
         case .tripModes:
-            presentSheet(TripModesViewController(style: .insetGrouped))
+            navigationController?.pushViewController(TripModesViewController(style: .insetGrouped), animated: true)
         default:
             break
         }
-    }
-
-    private func presentSheet(_ viewController: UIViewController) {
-        present(UINavigationController(rootViewController: viewController), animated: true)
     }
 
     // MARK: Profiles
@@ -294,6 +289,14 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
         guard let profile = profile(at: indexPath) else {
             return UISwipeActionsConfiguration(actions: [])
         }
+        // The Remote profile can only be looked at
+        let edit = UIContextualAction(style: .normal, title: profile.isRemote ? "View" : "Edit") { [weak self] _, _, completion in
+            self?.navigationController?.pushViewController(ProfileEditViewController(profile: profile), animated: true)
+            completion(true)
+        }
+        edit.image = UIImage(systemName: profile.isRemote ? "eye" : "pencil")
+        edit.backgroundColor = .systemOrange
+        // Listed from the right edge inwards
         var actions: [UIContextualAction] = []
         if !store.isActive(profile) {
             let delete = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completion in
@@ -302,7 +305,7 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
             delete.image = UIImage(systemName: "trash")
             actions.append(delete)
         }
-        let duplicate = UIContextualAction(style: .normal, title: "Duplicate") { [weak self] _, _, completion in
+        let duplicate = UIContextualAction(style: .normal, title: "Copy") { [weak self] _, _, completion in
             self?.store.duplicate(profile)
             completion(true)
         }
@@ -315,6 +318,7 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
         share.image = UIImage(systemName: "square.and.arrow.up")
         share.backgroundColor = .systemBlue
         actions.append(share)
+        actions.append(edit)
         let configuration = UISwipeActionsConfiguration(actions: actions)
         configuration.performsFirstActionWithFullSwipe = false
         return configuration

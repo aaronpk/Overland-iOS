@@ -581,26 +581,10 @@ IAogA
             </objects>
             <point key="canvasLocation" x="1150" y="360"/>
         </scene>
-        <!--Endpoint Navigation Controller-->
-        <scene sceneID="EpN-av-S01">
-            <objects>
-                <navigationController storyboardIdentifier="serverURL" id="EpN-av-C01" sceneMemberID="viewController">
-                    <navigationBar key="navigationBar" contentMode="scaleToFill" id="EpN-av-B01">
-                        <rect key="frame" x="0.0" y="0.0" width="375" height="56"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                    </navigationBar>
-                    <connections>
-                        <segue destination="oz3-vM-59N" kind="relationship" relationship="rootViewController" id="EpN-av-R01"/>
-                    </connections>
-                </navigationController>
-                <placeholder placeholderIdentifier="IBFirstResponder" id="EpN-av-F01" userLabel="First Responder" sceneMemberID="firstResponder"/>
-            </objects>
-            <point key="canvasLocation" x="1130" y="360"/>
-        </scene>
         <!--Endpoint View Controller-->
         <scene sceneID="nmW-Vq-hML">
             <objects>
-                <viewController id="oz3-vM-59N" customClass="EndpointViewController" sceneMemberID="viewController">
+                <viewController storyboardIdentifier="serverURL" id="oz3-vM-59N" customClass="EndpointViewController" sceneMemberID="viewController">
                     <layoutGuides>
                         <viewControllerLayoutGuide type="top" id="3Bo-lK-m1Y"/>
                         <viewControllerLayoutGuide type="bottom" id="V5p-dJ-dmQ"/>

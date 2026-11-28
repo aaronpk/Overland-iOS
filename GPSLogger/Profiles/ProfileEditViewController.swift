@@ -39,7 +39,7 @@ final class ProfileEditViewController: UITableViewController, UITextFieldDelegat
         super.viewDidLoad()
         title = isNew ? "New \(profile.kind.title)" : profile.name
         if readOnly {
-            navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Duplicate", style: .plain, target: self,
+            navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Copy", style: .plain, target: self,
                                                                 action: #selector(duplicate))
         } else {
             navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .save, target: self,
@@ -168,7 +168,7 @@ final class ProfileEditViewController: UITableViewController, UITextFieldDelegat
         guard section == 0 else { return nil }
         if readOnly {
             return "These are the settings your server sent. They change when the server sends new ones. "
-                + "Duplicate the profile to make your own copy."
+                + "Copy the profile to make one you can change."
         }
         return profile.kind == .tracking
             ? "The settings used while no trip is in progress."
