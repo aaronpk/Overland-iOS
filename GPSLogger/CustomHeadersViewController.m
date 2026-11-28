@@ -185,7 +185,7 @@ typedef NS_ENUM(NSInteger, RowType) {
 
 #pragma mark - CustomHeadersViewController
 
-@interface CustomHeadersViewController () <UITextFieldDelegate, UIAdaptivePresentationControllerDelegate>
+@interface CustomHeadersViewController () <UITextFieldDelegate>
 
 @property (nonatomic, strong) NSMutableArray *headers;
 @property (nonatomic, strong) NSArray<RowItem *> *rows;
@@ -204,9 +204,6 @@ typedef NS_ENUM(NSInteger, RowType) {
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
                                                                                            target:self
                                                                                            action:@selector(addHeader:)];
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                                                                                          target:self
-                                                                                          action:@selector(doneButtonTapped:)];
 
     [self.tableView registerClass:[HeaderTableViewCell class] forCellReuseIdentifier:HeaderCellIdentifier];
     [self.tableView registerClass:[WarningTableViewCell class] forCellReuseIdentifier:WarningCellIdentifier];
@@ -222,9 +219,6 @@ typedef NS_ENUM(NSInteger, RowType) {
     footerLabel.numberOfLines = 0;
     footerLabel.frame = CGRectMake(0, 0, 0, 30);
     self.tableView.tableFooterView = footerLabel;
-
-    // Swiping the sheet down should keep edits the same as tapping Done
-    self.navigationController.presentationController.delegate = self;
 
     self.headers = [self.initialHeaders mutableCopy] ?: [NSMutableArray array];
     [self rebuildRows];
@@ -424,15 +418,13 @@ typedef NS_ENUM(NSInteger, RowType) {
     }
 }
 
-- (void)doneButtonTapped:(id)sender {
-    [self finishEditing];
-    [self dismissViewControllerAnimated:YES completion:nil];
-}
-
-#pragma mark - UIAdaptivePresentationControllerDelegate
-
-- (void)presentationControllerDidDismiss:(UIPresentationController *)presentationController {
-    [self finishEditing];
+// Pushed from the Server URL screen. Going back hands the headers to that screen, which saves them
+// with its other settings.
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.isMovingFromParentViewController) {
+        [self finishEditing];
+    }
 }
 
 @end

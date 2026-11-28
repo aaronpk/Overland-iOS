@@ -537,9 +537,6 @@ static NSString *const AccessPointPlaceholder = @"3c:22:fb:1a:00:11";
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
                                                                                            target:self
                                                                                            action:@selector(addZone:)];
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                                                                                          target:self
-                                                                                          action:@selector(doneButtonTapped:)];
 
     self.zones = [[GLManager sharedManager].wifiZones mutableCopy];
 }
@@ -637,10 +634,6 @@ static NSString *const AccessPointPlaceholder = @"3c:22:fb:1a:00:11";
 
 - (void)addZone:(id)sender {
     [self showEditorForZoneAtIndex:NSNotFound];
-}
-
-- (void)doneButtonTapped:(id)sender {
-    [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 @end

@@ -431,226 +431,12 @@ const double MPH_to_METERSPERSECOND = 0.447;
         }
     }
     
+    // The tracking and trip settings go to the "Remote" profile of each kind, which becomes the
+    // active profile when the server sends something it hasn't sent before (ProfileStore.swift)
     NSDictionary *main = [settings objectForKey:@"main"];
-    if(main != nil) {
-        
-        NSDictionary *trackingModeBlocks = @{
-            @"off": ^{ self.trackingMode = kGLTrackingModeOff; },
-            @"standard": ^{ self.trackingMode = kGLTrackingModeStandard; },
-            @"significant": ^{ self.trackingMode = kGLTrackingModeSignificant; },
-            @"both": ^{ self.trackingMode = kGLTrackingModeStandardAndSignificant; },
-        };
-        [self runBlock:trackingModeBlocks fromDictionary:main forKey:@"tracking_mode"];
-
-        if([main objectForKey:@"visit_tracking"] != nil) {
-            self.visitTrackingEnabled = [[main objectForKey:@"visit_tracking"] boolValue];
-        }
-        
-        NSDictionary *desiredAccuracyBlocks = @{
-            @"nav": ^{ self.desiredAccuracy = kCLLocationAccuracyBestForNavigation; },
-            @"best": ^{ self.desiredAccuracy = kCLLocationAccuracyBest; },
-            @"10m": ^{ self.desiredAccuracy = kCLLocationAccuracyNearestTenMeters; },
-            @"100m": ^{ self.desiredAccuracy = kCLLocationAccuracyHundredMeters; },
-            @"1km": ^{ self.desiredAccuracy = kCLLocationAccuracyKilometer; },
-            @"3km": ^{ self.desiredAccuracy = kCLLocationAccuracyThreeKilometers; },
-        };
-        [self runBlock:desiredAccuracyBlocks fromDictionary:main forKey:@"desired_accuracy"];
-
-        NSDictionary *activityTypeBlocks = @{
-            @"other": ^{ self.activityType = CLActivityTypeOther; },
-            @"car": ^{ self.activityType = CLActivityTypeAutomotiveNavigation; },
-            @"fitness": ^{ self.activityType = CLActivityTypeFitness; },
-            @"nav": ^{ self.activityType = CLActivityTypeOtherNavigation; },
-            @"air": ^{ self.activityType = CLActivityTypeAirborne; },
-            @"boat": ^{
-                if (@available(iOS 27.0, *)) {
-                    self.activityType = CLActivityTypeMaritime;
-                }
-            },
-        };
-        [self runBlock:activityTypeBlocks fromDictionary:main forKey:@"activity_type"];
-
-        if([main objectForKey:@"background_indicator"] != nil) {
-            self.showBackgroundLocationIndicator = [[main objectForKey:@"background_indicator"] boolValue];
-        }
-
-        if([main objectForKey:@"pause_automatically"] != nil) {
-            self.pausesAutomatically = [[main objectForKey:@"pause_automatically"] boolValue];
-        }
-
-        NSDictionary *loggingModeBlocks = @{
-            @"all": ^{ self.loggingMode = kGLLoggingModeAllData; },
-            @"latest": ^{ self.loggingMode = kGLLoggingModeOnlyLatest; },
-            @"owntracks": ^{ self.loggingMode = kGLLoggingModeOwntracks; },
-        };
-        [self runBlock:loggingModeBlocks fromDictionary:main forKey:@"logging_mode"];
-        
-        NSDictionary *batchSizeBlocks = @{
-            @50: ^{ self.pointsPerBatch = 50; },
-            @100: ^{ self.pointsPerBatch = 100; },
-            @200: ^{ self.pointsPerBatch = 200; },
-            @500: ^{ self.pointsPerBatch = 500; },
-            @1000: ^{ self.pointsPerBatch = 1000; },
-        };
-        [self runBlock:batchSizeBlocks fromDictionary:main forKey:@"batch_size"];
-
-        NSDictionary *resumeWithGeofenceBlocks = @{
-            @"off": ^{ self.resumesAfterDistance = -1; },
-            @"100m": ^{ self.resumesAfterDistance = 100; },
-            @"200m": ^{ self.resumesAfterDistance = 200; },
-            @"500m": ^{ self.resumesAfterDistance = 500; },
-            @"1km": ^{ self.resumesAfterDistance = 1000; },
-            @"2km": ^{ self.resumesAfterDistance = 2000; },
-        };
-        [self runBlock:resumeWithGeofenceBlocks fromDictionary:main forKey:@"resume_with_geofence"];
-
-        NSDictionary *minDistanceBlocks = @{
-            @"off": ^{ self.discardPointsWithinDistance = -1; },
-            @"1m": ^{ self.discardPointsWithinDistance = 1; },
-            @"10m": ^{ self.discardPointsWithinDistance = 10; },
-            @"50m": ^{ self.discardPointsWithinDistance = 50; },
-            @"100m": ^{ self.discardPointsWithinDistance = 100; },
-            @"500m": ^{ self.discardPointsWithinDistance = 500; },
-        };
-        [self runBlock:minDistanceBlocks fromDictionary:main forKey:@"min_distance"];
-
-        NSDictionary *minTimeBlocks = @{
-            @"1s": ^{ self.discardPointsWithinSeconds = 1; },
-            @"5s": ^{ self.discardPointsWithinSeconds = 5; },
-            @"10s": ^{ self.discardPointsWithinSeconds = 10; },
-            @"30s": ^{ self.discardPointsWithinSeconds = 30; },
-            @"1m": ^{ self.discardPointsWithinSeconds = 60; },
-            @"5m": ^{ self.discardPointsWithinSeconds = 300; },
-        };
-        [self runBlock:minTimeBlocks fromDictionary:main forKey:@"min_time"];
-
-        // A number of meters, or "off"
-        id maxAccuracy = [main objectForKey:@"max_accuracy"];
-        if([maxAccuracy respondsToSelector:@selector(doubleValue)]) {
-            self.discardPointsWorseThanAccuracy = [maxAccuracy doubleValue] > 0 ? [maxAccuracy doubleValue] : -1;
-        }
-
-        // Meters, or "off"
-        id autoStopRadius = [main objectForKey:@"auto_stop_radius"];
-        if([autoStopRadius respondsToSelector:@selector(doubleValue)]) {
-            [GLAutoStop shared].radius = [autoStopRadius doubleValue] > 0 ? [autoStopRadius doubleValue] : -1;
-        }
-
-        // Seconds
-        id autoStopTime = [main objectForKey:@"auto_stop_time"];
-        if([autoStopTime respondsToSelector:@selector(intValue)] && [autoStopTime intValue] > 0) {
-            [GLAutoStop shared].seconds = [autoStopTime intValue];
-        }
-
-        if([main objectForKey:@"discard_without_gps"] != nil) {
-            self.discardPointsWithoutGPS = [[main objectForKey:@"discard_without_gps"] boolValue];
-        }
-
-        if([main objectForKey:@"discard_stationary"] != nil) {
-            self.discardPointsWhileStationary = [[main objectForKey:@"discard_stationary"] boolValue];
-        }
-
-    }
-
     NSDictionary *trip = [settings objectForKey:@"trip"];
-    if(trip != nil && [trip respondsToSelector:@selector(objectForKey:)]) {
-        
-        NSDictionary *desiredAccuracyDuringTripBlocks = @{
-            @"nav": ^{ self.desiredAccuracyDuringTrip = kCLLocationAccuracyBestForNavigation; },
-            @"best": ^{ self.desiredAccuracyDuringTrip = kCLLocationAccuracyBest; },
-            @"10m": ^{ self.desiredAccuracyDuringTrip = kCLLocationAccuracyNearestTenMeters; },
-            @"100m": ^{ self.desiredAccuracyDuringTrip = kCLLocationAccuracyHundredMeters; },
-            @"1km": ^{ self.desiredAccuracyDuringTrip = kCLLocationAccuracyKilometer; },
-            @"3km": ^{ self.desiredAccuracyDuringTrip = kCLLocationAccuracyThreeKilometers; },
-        };
-        [self runBlock:desiredAccuracyDuringTripBlocks fromDictionary:trip forKey:@"desired_accuracy"];
-
-        NSDictionary *activityTypeDuringTripBlocks = @{
-            @"other": ^{ self.activityTypeDuringTrip = CLActivityTypeOther; },
-            @"car": ^{ self.activityTypeDuringTrip = CLActivityTypeAutomotiveNavigation; },
-            @"fitness": ^{ self.activityTypeDuringTrip = CLActivityTypeFitness; },
-            @"nav": ^{ self.activityTypeDuringTrip = CLActivityTypeOtherNavigation; },
-            @"air": ^{ self.activityTypeDuringTrip = CLActivityTypeAirborne; },
-            @"boat": ^{
-                if (@available(iOS 27.0, *)) {
-                    self.activityTypeDuringTrip = CLActivityTypeMaritime;
-                }
-            },
-        };
-        [self runBlock:activityTypeDuringTripBlocks fromDictionary:trip forKey:@"activity_type"];
-
-        if([trip objectForKey:@"background_indicator"] != nil) {
-            self.showBackgroundLocationIndicatorDuringTrip = [[trip objectForKey:@"background_indicator"] boolValue];
-        }
-
-        if([trip objectForKey:@"prevent_screen_lock"] != nil) {
-            [[NSUserDefaults standardUserDefaults] setBool:[[trip objectForKey:@"prevent_screen_lock"] boolValue] forKey:GLScreenLockEnabledDefaultsName];
-        }
-
-        NSDictionary *loggingModeDuringTripBlocks = @{
-            @"all": ^{ self.loggingModeDuringTrip = kGLLoggingModeAllData; },
-            @"latest": ^{ self.loggingModeDuringTrip = kGLLoggingModeOnlyLatest; },
-            @"owntracks": ^{ self.loggingModeDuringTrip = kGLLoggingModeOwntracks; },
-        };
-        [self runBlock:loggingModeDuringTripBlocks fromDictionary:trip forKey:@"logging_mode"];
-        
-        NSDictionary *batchSizeDuringTripBlocks = @{
-            @50: ^{ self.pointsPerBatchDuringTrip = 50; },
-            @100: ^{ self.pointsPerBatchDuringTrip = 100; },
-            @200: ^{ self.pointsPerBatchDuringTrip = 200; },
-            @500: ^{ self.pointsPerBatchDuringTrip = 500; },
-            @1000: ^{ self.pointsPerBatchDuringTrip = 1000; },
-        };
-        [self runBlock:batchSizeDuringTripBlocks fromDictionary:trip forKey:@"batch_size"];
-
-        NSDictionary *minDistanceDuringTripBlocks = @{
-            @"off": ^{ self.discardPointsWithinDistanceDuringTrip = -1; },
-            @"1m": ^{ self.discardPointsWithinDistanceDuringTrip = 1; },
-            @"10m": ^{ self.discardPointsWithinDistanceDuringTrip = 10; },
-            @"50m": ^{ self.discardPointsWithinDistanceDuringTrip = 50; },
-            @"100m": ^{ self.discardPointsWithinDistanceDuringTrip = 100; },
-            @"500m": ^{ self.discardPointsWithinDistanceDuringTrip = 500; },
-        };
-        [self runBlock:minDistanceDuringTripBlocks fromDictionary:trip forKey:@"min_distance"];
-
-        NSDictionary *minTimeDuringTripBlocks = @{
-            @"1s": ^{ self.discardPointsWithinSecondsDuringTrip = 1; },
-            @"5s": ^{ self.discardPointsWithinSecondsDuringTrip = 5; },
-            @"10s": ^{ self.discardPointsWithinSecondsDuringTrip = 10; },
-            @"30s": ^{ self.discardPointsWithinSecondsDuringTrip = 30; },
-            @"1m": ^{ self.discardPointsWithinSecondsDuringTrip = 60; },
-            @"5m": ^{ self.discardPointsWithinSecondsDuringTrip = 300; },
-        };
-        [self runBlock:minTimeDuringTripBlocks fromDictionary:trip forKey:@"min_time"];
-
-        id maxAccuracy = [trip objectForKey:@"max_accuracy"];
-        if([maxAccuracy respondsToSelector:@selector(doubleValue)]) {
-            self.discardPointsWorseThanAccuracyDuringTrip = [maxAccuracy doubleValue] > 0 ? [maxAccuracy doubleValue] : -1;
-        }
-
-        id autoStopRadius = [trip objectForKey:@"auto_stop_radius"];
-        if([autoStopRadius respondsToSelector:@selector(doubleValue)]) {
-            [GLAutoStop shared].radiusDuringTrip = [autoStopRadius doubleValue] > 0 ? [autoStopRadius doubleValue] : -1;
-        }
-
-        id autoStopTime = [trip objectForKey:@"auto_stop_time"];
-        if([autoStopTime respondsToSelector:@selector(intValue)] && [autoStopTime intValue] > 0) {
-            [GLAutoStop shared].secondsDuringTrip = [autoStopTime intValue];
-        }
-
-        if([trip objectForKey:@"ask_to_end_when_stopped"] != nil) {
-            [[NSUserDefaults standardUserDefaults] setBool:[[trip objectForKey:@"ask_to_end_when_stopped"] boolValue] forKey:GLTripAskToEndWhenStoppedDefaultsName];
-        }
-
-        if([trip objectForKey:@"discard_without_gps"] != nil) {
-            self.discardPointsWithoutGPSDuringTrip = [[trip objectForKey:@"discard_without_gps"] boolValue];
-        }
-
-        if([trip objectForKey:@"discard_stationary"] != nil) {
-            self.discardPointsWhileStationaryDuringTrip = [[trip objectForKey:@"discard_stationary"] boolValue];
-        }
-
-    }
+    [[GLProfileStore shared] applyServerSettingsForTracking:([main isKindOfClass:[NSDictionary class]] ? main : nil)
+                                                       trip:([trip isKindOfClass:[NSDictionary class]] ? trip : nil)];
 
     NSDictionary *customHeadersDict = [settings objectForKey:@"custom_headers"];
     if (customHeadersDict != nil && [customHeadersDict respondsToSelector:@selector(enumerateKeysAndObjectsUsingBlock:)]) {
@@ -709,6 +495,14 @@ const double MPH_to_METERSPERSECOND = 0.447;
         return;
     }
 
+    // Every Feature needs a geometry, since servers such as Compass reject a whole batch when one
+    // is missing. lastLocation is only in memory, so right after a launch fall back to Core
+    // Location's cached location, and skip the action if there is no location at all.
+    CLLocation *location = self.lastLocation ?: self.locationManager.location;
+    if(!location) {
+        return;
+    }
+
     [self.db accessCollection:GLLocationQueueName withBlock:^(id<LOLDatabaseAccessor> accessor) {
         NSString *timestamp = [GLManager iso8601DateStringFromDate:[NSDate date]];
         NSMutableDictionary *update = [NSMutableDictionary dictionaryWithDictionary:@{
@@ -720,15 +514,13 @@ const double MPH_to_METERSPERSECOND = 0.447;
                                                                                       }];
         [self addMetadataToUpdate:update];
         
-        if(self.lastLocation) {
-            [update setObject:@{
-                                @"type": @"Point",
-                                @"coordinates": @[
-                                        [NSNumber numberWithDouble:self.lastLocation.coordinate.longitude],
-                                        [NSNumber numberWithDouble:self.lastLocation.coordinate.latitude]
-                                        ]
-                                } forKey:@"geometry"];
-        }
+        [update setObject:@{
+                            @"type": @"Point",
+                            @"coordinates": @[
+                                    [NSNumber numberWithDouble:location.coordinate.longitude],
+                                    [NSNumber numberWithDouble:location.coordinate.latitude]
+                                    ]
+                            } forKey:@"geometry"];
         [accessor setDictionary:update forKey:[NSString stringWithFormat:@"%@-log", timestamp]];
     }];
 }

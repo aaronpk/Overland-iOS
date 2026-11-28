@@ -59,6 +59,9 @@
     if([[url host] isEqualToString:@"end-trip"]) {
         // From the Live Activity's End Trip button
         [TripEndConfirmation presentIn:self.window];
+    } else if([GLProfileImporter canOpen:url]) {
+        // A shared tracking profile: a file, or an overland://profile link
+        [GLProfileImporter open:url in:self.window];
     } else if([[url host] isEqualToString:@"setup"]) {
         NSURLComponents *urlComponents = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
         NSArray *queryItems  = urlComponents.queryItems;
