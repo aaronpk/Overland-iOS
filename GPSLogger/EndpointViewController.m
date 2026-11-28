@@ -173,8 +173,7 @@ typedef NS_ENUM(NSInteger, EndpointSection) {
         weakSelf.pendingCustomHeaders = headers;
         [weakSelf.tableView reloadData];
     };
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
-    [self presentViewController:nav animated:YES completion:nil];
+    [self.navigationController pushViewController:vc animated:YES];
 }
 
 #pragma mark - Table
@@ -219,7 +218,7 @@ typedef NS_ENUM(NSInteger, EndpointSection) {
         case EndpointSectionAccessToken:
             return @"Recommended. It is sent to the endpoint in the Authorization HTTP header.";
         case EndpointSectionCustomHeaders:
-            return @"Other HTTP headers to send with each request.";
+            return @"Other HTTP headers to send with each request. Changes to them are saved with Save.";
         case EndpointSectionFiles:
             return (self.fileModeControl.selectedSegmentIndex == 1)
                 ? @"Only points recorded during trips are saved, in one file per trip in the Trips folder, named by when the trip started."
