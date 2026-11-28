@@ -99,7 +99,9 @@ final class ProfileEditViewController: UITableViewController, UITextFieldDelegat
         sections.lazy.flatMap { $0.cells }.first { $0.field.key == key }
     }
 
-    private func setValue(_ value: Double, forKey key: String) {
+    // Not named setValue(_:forKey:): with a literal like -1, Swift picks NSObject's key-value
+    // coding method of that name over this one, which raises NSUnknownKeyException
+    private func setSetting(_ value: Double, forKey key: String) {
         profile.settings[key] = value
         cell(forKey: key)?.value = value
     }
@@ -109,10 +111,10 @@ final class ProfileEditViewController: UITableViewController, UITextFieldDelegat
 
         // The geofence resumes updates that were paused automatically, so one needs the other
         if field.key == "pause_automatically" && value == 0 && profile.settings["resume_with_geofence"] != nil {
-            setValue(-1, forKey: "resume_with_geofence")
+            setSetting(-1, forKey: "resume_with_geofence")
         }
         if field.key == "resume_with_geofence" && value > 0 {
-            setValue(1, forKey: "pause_automatically")
+            setSetting(1, forKey: "pause_automatically")
         }
         updateDependentFields()
     }
