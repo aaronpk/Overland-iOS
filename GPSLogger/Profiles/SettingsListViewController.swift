@@ -11,8 +11,9 @@
 
 import SafariServices
 import UIKit
+import UniformTypeIdentifiers
 
-class ProfileListViewController: UITableViewController {
+class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate {
     fileprivate enum Row {
         case serverURL, trackingEnabled, locationStatus, requestPermission
         case profile(TrackingProfile)
@@ -36,8 +37,12 @@ class ProfileListViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = kind == .tracking ? "Settings" : "Trip Settings"
-        navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(addProfile))
-        navigationItem.rightBarButtonItem?.accessibilityLabel = "New Profile"
+        let menu = UIMenu(children: [
+            UIAction(title: "New Profile", image: UIImage(systemName: "plus")) { [weak self] _ in self?.addProfile() },
+            UIAction(title: "Import from Files", image: UIImage(systemName: "folder")) { [weak self] _ in self?.importProfile() },
+        ])
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .add, menu: menu)
+        navigationItem.rightBarButtonItem?.accessibilityLabel = "Add Profile"
 
         // The storyboard's table has fixed header and footer heights
         tableView.rowHeight = UITableView.automaticDimension
@@ -75,7 +80,8 @@ class ProfileListViewController: UITableViewController {
                 footer: (kind == .tracking
                     ? "The active profile's settings are used while no trip is in progress."
                     : "The active profile's settings are used while a trip is in progress.")
-                    + " To switch, swipe a profile to the right and tap Use. Tap a profile to change it.",
+                    + " To switch, swipe a profile to the right and tap Use. Tap a profile to change it,"
+                    + " or swipe it to the left to share, duplicate or delete it.",
                 rows: store.profiles(of: kind).map { .profile($0) })
     }
 
@@ -239,10 +245,23 @@ class ProfileListViewController: UITableViewController {
 
     // MARK: Profiles
 
-    @objc private func addProfile() {
+    private func addProfile() {
         // A new profile starts as a copy of the active one
         let settings = store.activeProfile(of: kind)?.settings ?? kind.defaultSettings
         navigationController?.pushViewController(ProfileEditViewController(newProfileOf: kind, settings: settings), animated: true)
+    }
+
+    // Picks a profile file, such as one saved to iCloud Drive
+    private func importProfile() {
+        let types = [UTType(ProfileTransfer.typeIdentifier), UTType.json].compactMap { $0 }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard let url = urls.first else { return }
+        ProfileImporter.open(url, in: view.window)
     }
 
     private func profile(at indexPath: IndexPath) -> TrackingProfile? {
@@ -289,6 +308,13 @@ class ProfileListViewController: UITableViewController {
         }
         duplicate.image = UIImage(systemName: "plus.square.on.square")
         actions.append(duplicate)
+        let share = UIContextualAction(style: .normal, title: "Share") { [weak self] _, _, completion in
+            self?.shareProfile(profile, from: tableView.cellForRow(at: indexPath))
+            completion(true)
+        }
+        share.image = UIImage(systemName: "square.and.arrow.up")
+        share.backgroundColor = .systemBlue
+        actions.append(share)
         let configuration = UISwipeActionsConfiguration(actions: actions)
         configuration.performsFirstActionWithFullSwipe = false
         return configuration

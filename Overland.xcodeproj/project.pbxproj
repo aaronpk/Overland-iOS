@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0FA3BB0AAB12CD34EF56000A /* ProfileTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3BB09AB12CD34EF560009 /* ProfileTransfer.swift */; };
 		0FA3BB08AB12CD34EF560008 /* SettingsListViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3BB07AB12CD34EF560007 /* SettingsListViewController.swift */; };
 		0FA3BB06AB12CD34EF560006 /* ProfileEditViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3BB05AB12CD34EF560005 /* ProfileEditViewController.swift */; };
 		0FA3BB04AB12CD34EF560004 /* ProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA3BB03AB12CD34EF560003 /* ProfileStore.swift */; };
@@ -103,6 +104,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0FA3BB09AB12CD34EF560009 /* ProfileTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileTransfer.swift; sourceTree = "<group>"; };
 		0FA3BB07AB12CD34EF560007 /* SettingsListViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsListViewController.swift; sourceTree = "<group>"; };
 		0FA3BB05AB12CD34EF560005 /* ProfileEditViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileEditViewController.swift; sourceTree = "<group>"; };
 		0FA3BB03AB12CD34EF560003 /* ProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileStore.swift; sourceTree = "<group>"; };
@@ -237,6 +239,7 @@
 		0FA3BB00AB12CD34EF560000 /* Profiles */ = {
 			isa = PBXGroup;
 			children = (
+				0FA3BB09AB12CD34EF560009 /* ProfileTransfer.swift */,
 				0FA3BB07AB12CD34EF560007 /* SettingsListViewController.swift */,
 				0FA3BB05AB12CD34EF560005 /* ProfileEditViewController.swift */,
 				0FA3BB03AB12CD34EF560003 /* ProfileStore.swift */,
@@ -620,6 +623,7 @@
 				0FA3AA14AB12CD34EF560014 /* FullMapViewController.swift in Sources */,
 				0FA3AA16AB12CD34EF560016 /* Barometer.swift in Sources */,
 				0FA3AA1AAB12CD34EF56001A /* SplitLayout.swift in Sources */,
+				0FA3BB0AAB12CD34EF56000A /* ProfileTransfer.swift in Sources */,
 				0FA3BB08AB12CD34EF560008 /* SettingsListViewController.swift in Sources */,
 				0FA3BB06AB12CD34EF560006 /* ProfileEditViewController.swift in Sources */,
 				0FA3BB04AB12CD34EF560004 /* ProfileStore.swift in Sources */,

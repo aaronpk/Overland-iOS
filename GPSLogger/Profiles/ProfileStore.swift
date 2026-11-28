@@ -116,9 +116,8 @@ import UserNotifications
     // Adds a profile to its list without making it active
     @discardableResult
     func add(name: String, kind: ProfileKind, settings: [String: Double]) -> TrackingProfile {
-        let base = activeProfile(of: kind)?.settings
         let profile = TrackingProfile(name: uniqueName(name, kind: kind), kind: kind,
-                                      settings: kind.normalized(settings, base: base))
+                                      settings: kind.normalized(settings))
         profiles.append(profile)
         persist()
         notify()
