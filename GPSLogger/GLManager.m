@@ -27,6 +27,13 @@
 @property BOOL batchInProgress;
 @property (strong, nonatomic) CLLocation *lastLocation;
 @property (strong, nonatomic) CLLocation *lastDeviceLocation;
+// Auto-stop sleep mode: the timer that wakes the GPS for a check, whether a check is under way,
+// when it started and its accuracy limit, and whether accuracy was lowered while settled
+@property (strong, nonatomic) NSTimer *sleepTimer;
+@property (assign, nonatomic) BOOL sleepProbing;
+@property (strong, nonatomic) NSDate *sleepProbeStartedAt;
+@property (assign, nonatomic) CLLocationAccuracy sleepProbeMaxAccuracy;
+@property (assign, nonatomic) BOOL accuracyLowered;
 @property (strong, nonatomic) NSString *lastSendErrorTitle;
 @property (strong, nonatomic) NSString *lastSendErrorMessage;
 @property (strong, nonatomic) CMMotionActivity *lastMotion;
@@ -738,7 +745,13 @@ const double MPH_to_METERSPERSECOND = 0.447;
     self.trackingEnabled = YES;
 
     // Updates are starting again, so auto-stop starts watching from scratch
+    [self endSleepTimers];
+    [[GLSleepMode shared] ended];
+    self.accuracyLowered = NO;
     [[GLAutoStop shared] reset];
+
+    // Auto-stop's sleep mode raises the distance filter
+    self.locationManager.distanceFilter = kCLDistanceFilterNone;
 
     if(self.tripInProgress) {
         self.locationManager.activityType = self.activityTypeDuringTrip;
@@ -798,6 +811,11 @@ const double MPH_to_METERSPERSECOND = 0.447;
         [self.motionActivityManager startActivityUpdatesToQueue:[NSOperationQueue mainQueue] withHandler:^(CMMotionActivity *activity) {
             self.lastMotion = activity;
             [[NSNotificationCenter defaultCenter] postNotificationName:GLNewActivityNotification object:self];
+
+            // Auto-stop is sleeping, so movement is the signal to start updates again
+            if([GLAutoStop shared].sleeping && [self deviceIsMoving]) {
+                [self resumeFromAutoStopWithReason:@"auto_resumed_by_motion"];
+            }
         }];
     }
     [[GLBarometer shared] start];
@@ -817,6 +835,8 @@ const double MPH_to_METERSPERSECOND = 0.447;
 
 - (void)disableTracking {
     self.trackingEnabled = NO;
+    [self endSleepTimers];
+    [[GLSleepMode shared] cancel];
     [UIDevice currentDevice].batteryMonitoringEnabled = NO;
     [self.locationManager stopMonitoringVisits];
     [self.locationManager stopUpdatingHeading];
@@ -1056,11 +1076,14 @@ const double MPH_to_METERSPERSECOND = 0.447;
 - (void)endTripAtDate:(NSDate *)endDate location:(CLLocation *)location autopause:(BOOL)autopause {
     _storeNextLocationAsTripStart = NO;
 
-    // Restore locationManager settings to values not during a trip
-    self.locationManager.activityType = self.activityType;
-    self.locationManager.desiredAccuracy = self.desiredAccuracy;
-    self.locationManager.showsBackgroundLocationIndicator = self.showBackgroundLocationIndicator;
-    self.locationManager.pausesLocationUpdatesAutomatically = self.pausesAutomatically;
+    // Restore locationManager settings to values not during a trip, unless auto-stop/autopause
+    // already configured the session for pausing or sleeping
+    if(!autopause && ![GLAutoStop shared].sleeping) {
+        self.locationManager.activityType = self.activityType;
+        self.locationManager.desiredAccuracy = self.desiredAccuracy;
+        self.locationManager.showsBackgroundLocationIndicator = self.showBackgroundLocationIndicator;
+        self.locationManager.pausesLocationUpdatesAutomatically = self.pausesAutomatically;
+    }
 
     // The trip stays in progress until the pedometer query below finishes, so ignore
     // a second request to end it (e.g. a double tap, or autopause and a manual end)
@@ -1726,7 +1749,7 @@ const double MPH_to_METERSPERSECOND = 0.447;
 }
 - (void)setDesiredAccuracy:(CLLocationAccuracy)desiredAccuracy {
     [[NSUserDefaults standardUserDefaults] setDouble:desiredAccuracy forKey:GLDesiredAccuracyDefaultsName];
-    if(!self.tripInProgress) {
+    if(!self.tripInProgress && ![GLAutoStop shared].sleeping && !self.accuracyLowered) {
         self.locationManager.desiredAccuracy = desiredAccuracy;
     }
 }
@@ -1740,7 +1763,7 @@ const double MPH_to_METERSPERSECOND = 0.447;
 }
 - (void)setDesiredAccuracyDuringTrip:(CLLocationAccuracy)desiredAccuracy {
     [[NSUserDefaults standardUserDefaults] setDouble:desiredAccuracy forKey:GLTripDesiredAccuracyDefaultsName];
-    if(self.tripInProgress) {
+    if(self.tripInProgress && ![GLAutoStop shared].sleeping && !self.accuracyLowered) {
         self.locationManager.desiredAccuracy = desiredAccuracy;
     }
 }
@@ -1852,6 +1875,12 @@ const double MPH_to_METERSPERSECOND = 0.447;
     // With tracking mode set to off, only trips record locations. A trip always runs standard
     // updates, whatever the tracking mode is.
     if(self.trackingMode == kGLTrackingModeOff && !self.tripInProgress) {
+        return;
+    }
+
+    // A location from a check while sleeping only answers whether the phone moved, so it isn't recorded
+    if(self.sleepProbing && [GLAutoStop shared].sleeping) {
+        [self handleSleepProbe:[locations lastObject]];
         return;
     }
 
@@ -2042,6 +2071,7 @@ const double MPH_to_METERSPERSECOND = 0.447;
         } else if(continuousUpdates && [[GLAutoStop shared] shouldStopAfter:self.lastDeviceLocation]) {
             [self stopUpdatesAutomatically];
         }
+        [self adjustAccuracyForStay];
     }
 
     [self sendQueueIfTimeElapsed];
@@ -2159,14 +2189,30 @@ const double MPH_to_METERSPERSECOND = 0.447;
 
 // Auto-stop: the phone has stayed within the auto-stop radius long enough. Stop updates the way iOS
 // pauses them, but keep significant location changes running as a way to start again, in case
-// Resume with Geofence is off.
+// Resume with Geofence is off. With Sleep on, the location session stays open at minimal power and
+// movement reported by the motion sensors starts the updates again.
 - (void)stopUpdatesAutomatically {
-    [self.locationManager stopUpdatingLocation];
+    BOOL keepOpenAfterStop = self.trackingMode == kGLTrackingModeStandard || self.trackingMode == kGLTrackingModeStandardAndSignificant;
+    BOOL sleep = [GLAutoStop shared].canSleep && keepOpenAfterStop;
+
+    // A phone that is still moving, such as pacing around a room, isn't ready to sleep. Auto-stop
+    // checks again with the next location.
+    if(sleep && [self deviceIsMoving]) {
+        return;
+    }
+
     [self.locationManager stopUpdatingHeading];
     [self.locationManager startMonitoringSignificantLocationChanges];
-    [[GLAutoStop shared] markStoppedAt:self.lastDeviceLocation];
+    if(sleep) {
+        [self enterLowPowerLocationMode];
+        [[GLSleepMode shared] beganAt:self.lastDeviceLocation];
+        [self scheduleSleepCheck];
+    } else {
+        [self.locationManager stopUpdatingLocation];
+    }
+    [[GLAutoStop shared] markStoppedAt:self.lastDeviceLocation sleeping:sleep];
 
-    [self logAction:@"auto_stopped_location_updates"];
+    [self logAction:sleep ? @"auto_stopped_location_updates_sleeping" : @"auto_stopped_location_updates"];
 
     // The reminder that tracking has stopped would fire, since no more updates arrive to cancel it
     [self cancelLocalNotification];
@@ -2174,11 +2220,105 @@ const double MPH_to_METERSPERSECOND = 0.447;
     [self finishPausingUpdates];
 }
 
+// Keep the location session open so the app stays alive to receive motion updates, ask for nothing
+// so the GPS can power down, and stop iOS from pausing the manager while sleeping. enableTracking
+// restores all three.
+- (void)enterLowPowerLocationMode {
+    self.locationManager.desiredAccuracy = kCLLocationAccuracyThreeKilometers;
+    self.locationManager.distanceFilter = CLLocationDistanceMax;
+    self.locationManager.pausesLocationUpdatesAutomatically = NO;
+}
+
+// While the phone has settled somewhere, a good fix isn't worth the power. Fall back to a coarser
+// accuracy when the fixes are already poor, such as indoors, or when power is short. Restore the
+// profile's accuracy once the phone moves.
+- (void)adjustAccuracyForStay {
+    if(![GLAutoStop shared].motionWake || [GLAutoStop shared].stopped) {
+        return;
+    }
+    CLLocationAccuracy wanted = self.tripInProgress ? self.desiredAccuracyDuringTrip : self.desiredAccuracy;
+    BOOL settled = [GLAutoStop shared].settled && ![self deviceIsMoving];
+    BOOL poorFix = self.lastDeviceLocation.horizontalAccuracy >= 65;
+    if(settled && (poorFix || GLSleepMode.powerSaving) && wanted < kCLLocationAccuracyHundredMeters) {
+        if(!self.accuracyLowered) {
+            self.accuracyLowered = YES;
+            self.locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters;
+        }
+    } else if(!settled && self.accuracyLowered) {
+        self.accuracyLowered = NO;
+        self.locationManager.desiredAccuracy = wanted;
+    }
+}
+
+#pragma mark - Sleep checks
+
+// Sleeping asks the location manager for nothing. A timer wakes it now and then, so a move the
+// motion sensors missed is still found.
+- (void)scheduleSleepCheck {
+    [self.sleepTimer invalidate];
+    NSTimeInterval interval = [[GLSleepMode shared] nextWakeInterval];
+    self.sleepTimer = [NSTimer scheduledTimerWithTimeInterval:interval target:self selector:@selector(startSleepProbe) userInfo:nil repeats:NO];
+    self.sleepTimer.tolerance = interval * 0.2;
+}
+
+- (void)startSleepProbe {
+    if(![GLAutoStop shared].sleeping) {
+        return;
+    }
+    CLLocationAccuracy accuracy = [[GLSleepMode shared] probeAccuracy];
+    self.sleepProbing = YES;
+    self.sleepProbeStartedAt = [NSDate date];
+    self.sleepProbeMaxAccuracy = [[GLSleepMode shared] maxProbeAccuracyFor:accuracy];
+    self.locationManager.desiredAccuracy = accuracy;
+    self.locationManager.distanceFilter = kCLDistanceFilterNone;
+
+    // Give up if no good fix arrives, such as indoors
+    [self.sleepTimer invalidate];
+    self.sleepTimer = [NSTimer scheduledTimerWithTimeInterval:30 target:self selector:@selector(finishSleepProbe) userInfo:nil repeats:NO];
+}
+
+- (void)handleSleepProbe:(CLLocation *)location {
+    GLAutoStopProbeResult result = [[GLAutoStop shared] probeResultFor:location
+                                                           maxAccuracy:self.sleepProbeMaxAccuracy
+                                                                 since:self.sleepProbeStartedAt];
+    if(result != GLAutoStopProbeResultInconclusive) {
+        self.lastDeviceLocation = location;
+    }
+    switch(result) {
+        case GLAutoStopProbeResultInside:
+            [self finishSleepProbe];
+            break;
+        case GLAutoStopProbeResultOutside:
+            [self resumeFromAutoStopWithReason:@"auto_resumed_by_check"];
+            break;
+        case GLAutoStopProbeResultInconclusive:
+            break;
+    }
+}
+
+- (void)finishSleepProbe {
+    self.sleepProbing = NO;
+    self.sleepProbeStartedAt = nil;
+    [self enterLowPowerLocationMode];
+    [self scheduleSleepCheck];
+}
+
+- (void)endSleepTimers {
+    [self.sleepTimer invalidate];
+    self.sleepTimer = nil;
+    self.sleepProbing = NO;
+    self.sleepProbeStartedAt = nil;
+}
+
 // A location from outside the auto-stop radius arrived, from a significant location change
 - (void)resumeFromAutoStop {
+    [self resumeFromAutoStopWithReason:@"auto_resumed_location_updates"];
+}
+
+- (void)resumeFromAutoStopWithReason:(NSString *)reason {
     [self stopMonitoringResumeRegion];
 
-    [self logAction:@"auto_resumed_location_updates"];
+    [self logAction:reason];
 
     // Restarts updates with the current settings, and resets auto-stop
     [self enableTracking];

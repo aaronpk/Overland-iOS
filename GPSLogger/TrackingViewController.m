@@ -19,6 +19,8 @@
 @property (strong, nonatomic) UIButton *sendErrorBanner;
 // Today's path and the unsent points on the map
 @property (strong, nonatomic) GLMapPathOverlays *pathOverlays;
+// Learned auto-stop sleep places shown on the map without zooming to them
+@property (strong, nonatomic) GLSleepPlaceAnnotations *sleepPlaceAnnotations;
 // Opens the map full screen. It sits below the send error banner while that's showing.
 @property (strong, nonatomic) UIButton *expandMapButton;
 @property (strong, nonatomic) NSLayoutConstraint *expandMapButtonTop;
@@ -113,6 +115,7 @@ static const NSTimeInterval kMapFollowPause = 30;
     [self.mapView addAnnotation:currentLocationAnnotation];
 
     self.pathOverlays = [[GLMapPathOverlays alloc] initWithMapView:self.mapView];
+    self.sleepPlaceAnnotations = [[GLSleepPlaceAnnotations alloc] initWithMapView:self.mapView];
 
     // Longer mode names, like Self-Driving, shrink a little to fit under the icon
     self.currentModeLabel.adjustsFontSizeToFitWidth = YES;
@@ -305,11 +308,13 @@ static const NSTimeInterval kMapFollowPause = 30;
     [self updateTripMode];
 
     [self.pathOverlays attach];
+    [self.sleepPlaceAnnotations attach];
 }
 
 - (void)viewDidDisappear:(BOOL)animated {
     [self.viewRefreshTimer invalidate];
     [self.pathOverlays detach];
+    [self.sleepPlaceAnnotations detach];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
@@ -326,7 +331,7 @@ static const NSTimeInterval kMapFollowPause = 30;
 
 - (MKAnnotationView * _Nullable)mapView:(MKMapView *)mapView viewForAnnotation:(nonnull id<MKAnnotation>)annotation {
     if(annotation != currentLocationAnnotation) {
-        return nil;
+        return [self.sleepPlaceAnnotations annotationViewFor:annotation on:mapView];
     }
     MKAnnotationView *annotationView = [mapView dequeueReusableAnnotationViewWithIdentifier:@"current"];
     if(annotationView == nil) {
@@ -339,7 +344,21 @@ static const NSTimeInterval kMapFollowPause = 30;
 }
 
 - (MKOverlayRenderer *)mapView:(MKMapView *)mapView rendererForOverlay:(id<MKOverlay>)overlay {
-    return [self.pathOverlays rendererFor:overlay] ?: [[MKOverlayRenderer alloc] initWithOverlay:overlay];
+    return [self.pathOverlays rendererFor:overlay]
+        ?: [self.sleepPlaceAnnotations rendererFor:overlay]
+        ?: [[MKOverlayRenderer alloc] initWithOverlay:overlay];
+}
+
+- (void)mapView:(MKMapView *)mapView didSelectAnnotationView:(MKAnnotationView *)view {
+    if(view.annotation) {
+        [self.sleepPlaceAnnotations didSelect:view.annotation];
+    }
+}
+
+- (void)mapView:(MKMapView *)mapView didDeselectAnnotationView:(MKAnnotationView *)view {
+    if(view.annotation) {
+        [self.sleepPlaceAnnotations didDeselect:view.annotation];
+    }
 }
 
 #pragma mark - UIGestureRecognizerDelegate
@@ -612,7 +631,9 @@ static const NSTimeInterval kMapFollowPause = 30;
     
     NSString *motionTypeString;
     CMMotionActivity *activity = [GLManager sharedManager].lastMotion;
-    if(activity.walking)
+    if([GLAutoStop shared].sleeping)
+        motionTypeString = @"auto sleep";
+    else if(activity.walking)
         motionTypeString = @"walking";
     else if(activity.running)
         motionTypeString = @"running";

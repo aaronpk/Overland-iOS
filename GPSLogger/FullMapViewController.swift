@@ -13,6 +13,7 @@ import UIKit
     private let mapView = MKMapView()
     private let initialRegion: MKCoordinateRegion
     private lazy var pathOverlays = MapPathOverlays(mapView: mapView)
+    private lazy var sleepPlaceAnnotations = SleepPlaceAnnotations(mapView: mapView)
     private let legend = UIStackView()
 
     @objc init(region: MKCoordinateRegion) {
@@ -87,6 +88,7 @@ import UIKit
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         pathOverlays.attach()
+        sleepPlaceAnnotations.attach()
         updateLegend()
         NotificationCenter.default.addObserver(self, selector: #selector(updateLegend), name: MapPath.changedNotification, object: nil)
     }
@@ -94,6 +96,7 @@ import UIKit
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         pathOverlays.detach()
+        sleepPlaceAnnotations.detach()
         NotificationCenter.default.removeObserver(self, name: MapPath.changedNotification, object: nil)
     }
 
@@ -211,7 +214,25 @@ import UIKit
 
     // MARK: MKMapViewDelegate
 
+    func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+        sleepPlaceAnnotations.annotationView(for: annotation, on: mapView)
+    }
+
     func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-        pathOverlays.renderer(for: overlay) ?? MKOverlayRenderer(overlay: overlay)
+        pathOverlays.renderer(for: overlay)
+            ?? sleepPlaceAnnotations.renderer(for: overlay)
+            ?? MKOverlayRenderer(overlay: overlay)
+    }
+
+    func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
+        if let annotation = view.annotation {
+            sleepPlaceAnnotations.didSelect(annotation)
+        }
+    }
+
+    func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) {
+        if let annotation = view.annotation {
+            sleepPlaceAnnotations.didDeselect(annotation)
+        }
     }
 }

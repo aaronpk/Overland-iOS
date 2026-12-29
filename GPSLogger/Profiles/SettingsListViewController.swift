@@ -17,7 +17,7 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
     fileprivate enum Row {
         case serverURL, trackingEnabled, locationStatus, requestPermission
         case profile(TrackingProfile)
-        case sendOnlyOnWifi, notifications, wifiZones, privacy, tipJar
+        case sendOnlyOnWifi, notifications, learnSleepPlaces, wifiZones, privacy, tipJar
         case tripModes, liveActivity, health
     }
 
@@ -96,6 +96,8 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
                               rows: [.sendOnlyOnWifi]))
         result.append(Section(footer: "Enable local notifications of app events such as when tracking has been automatically stopped",
                               rows: [.notifications]))
+        result.append(Section(footer: "Remember places where Auto-Stop sleeps (using Auto-Stop Radius) to adjust wake check intervals and mark them on the map. Stored only on this device.",
+                              rows: [.learnSleepPlaces]))
         result.append(Section(rows: [.wifiZones]))
         result.append(Section(rows: [.privacy, .tipJar]))
         return result
@@ -181,6 +183,9 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
         case .notifications:
             content.text = "Enable notifications"
             addSwitch(to: cell, on: manager.notificationsEnabled, action: #selector(notificationsChanged(_:)))
+        case .learnSleepPlaces:
+            content.text = "Learn Auto-sleep places"
+            addSwitch(to: cell, on: SleepMode.shared.learnPlaces, action: #selector(learnSleepPlacesChanged(_:)))
         case .wifiZones:
             content.text = "Configure Wifi Zones"
             cell.accessoryType = .disclosureIndicator
@@ -359,6 +364,12 @@ class ProfileListViewController: UITableViewController, UIDocumentPickerDelegate
             } else {
                 manager.notificationsEnabled = false
             }
+        }
+    }
+
+    @objc private func learnSleepPlacesChanged(_ sender: UISwitch) {
+        confirm(sender, name: "Learn Auto-sleep places") { on in
+            SleepMode.shared.learnPlaces = on
         }
     }
 

@@ -319,6 +319,12 @@ extension ProfileField {
     private static let autoStopRadiusFootnote = "Stop location updates when the phone stays within this distance for the time below. "
         + "Use instead of Pause Updates Automatically, and with Resume with Geofence to start again when you leave."
     private static let autoStopTimeFootnote = "How long the phone has to stay within the radius before location updates stop."
+    private static let autoStopSleepFootnote = "Instead of ending location updates, keep the app running at minimal power "
+        + "and start updates again as soon as the motion sensors report movement, or a periodic check finds the phone has "
+        + "left the Auto-Stop Radius. Checks normally run every minute (longer in Low Power Mode, on low battery, or when "
+        + "the device is hot). If Learn Auto-sleep places is turned on in Settings, after 2 visits checks are spaced out "
+        + "early in a usual stay and happen more often near the usual departure time. Uses a little more battery than "
+        + "stopping while idle, but resumes much sooner. Needs Motion & Fitness access."
     private static let minDistanceFootnote = "Discard a point if it is within the selected distance of the previous point."
     private static let minTimeFootnote = "Discard a point if it is received within selected time of the previous point."
     private static let maxAccuracyFootnote = "Discard a point if its accuracy is worse than the selected distance, "
@@ -394,6 +400,10 @@ extension ProfileField {
                      control: .slider(.autoStopTime), defaultValue: 120,
                      read: { Double(AutoStop.shared.seconds) },
                      write: { AutoStop.shared.seconds = Int($0) }),
+        ProfileField(key: "auto_stop_sleep", label: "Auto-Stop Sleeps", footnote: autoStopSleepFootnote, section: .overland,
+                     control: .toggle, defaultValue: 0,
+                     read: { AutoStop.shared.motionWake ? 1 : 0 },
+                     write: { AutoStop.shared.motionWake = $0 != 0 }),
         ProfileField(key: "resume_with_geofence", label: "Resume with Geofence",
                      footnote: "If \"Pause Updates Automatically\" is enabled, this sets a geofence to attempt to resume updates automatically.",
                      section: .overland,

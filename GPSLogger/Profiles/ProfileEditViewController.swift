@@ -122,7 +122,9 @@ final class ProfileEditViewController: UITableViewController, UITextFieldDelegat
     // The auto-stop time means nothing without a radius
     private func updateDependentFields() {
         guard !readOnly else { return }
-        cell(forKey: "auto_stop_time")?.isEnabled = (profile.settings["auto_stop_radius"] ?? -1) > 0
+        let autoStopOn = (profile.settings["auto_stop_radius"] ?? -1) > 0
+        cell(forKey: "auto_stop_time")?.isEnabled = autoStopOn
+        cell(forKey: "auto_stop_sleep")?.isEnabled = autoStopOn
     }
 
     // MARK: Saving
