@@ -28,11 +28,13 @@
 @property (strong, nonatomic) CLLocation *lastLocation;
 @property (strong, nonatomic) CLLocation *lastDeviceLocation;
 // Auto-stop sleep mode: the timer that wakes the GPS for a check, whether a check is under way,
-// when it started and its accuracy limit, and whether accuracy was lowered while settled
+// when it started and its accuracy limit, when motion last triggered an early check, and whether
+// accuracy was lowered while settled
 @property (strong, nonatomic) NSTimer *sleepTimer;
 @property (assign, nonatomic) BOOL sleepProbing;
 @property (strong, nonatomic) NSDate *sleepProbeStartedAt;
 @property (assign, nonatomic) CLLocationAccuracy sleepProbeMaxAccuracy;
+@property (strong, nonatomic) NSDate *lastEarlyProbeAt;
 @property (assign, nonatomic) BOOL accuracyLowered;
 @property (strong, nonatomic) NSString *lastSendErrorTitle;
 @property (strong, nonatomic) NSString *lastSendErrorMessage;
@@ -812,9 +814,14 @@ const double MPH_to_METERSPERSECOND = 0.447;
             self.lastMotion = activity;
             [[NSNotificationCenter defaultCenter] postNotificationName:GLNewActivityNotification object:self];
 
-            // Auto-stop is sleeping, so movement is the signal to start updates again
-            if([GLAutoStop shared].sleeping && [self deviceIsMoving]) {
-                [self resumeFromAutoStopWithReason:@"auto_resumed_by_motion"];
+            // Auto-stop is sleeping: confirmed movement resumes immediately, while low-confidence
+            // movement triggers an early check (rate-limited) so departures are caught sooner.
+            if([GLAutoStop shared].sleeping) {
+                if([self deviceIsMoving]) {
+                    [self resumeFromAutoStopWithReason:@"auto_resumed_by_motion"];
+                } else if([self deviceHasAnyMovement]) {
+                    [self triggerEarlySleepProbe];
+                }
             }
         }];
     }
@@ -2140,12 +2147,18 @@ const double MPH_to_METERSPERSECOND = 0.447;
     return update;
 }
 
+// Any movement type reported, including low confidence. Used only to trigger an early sleep probe
+// before CoreMotion finishes raising confidence to medium/high.
+- (BOOL)deviceHasAnyMovement {
+    CMMotionActivity *motion = self.lastMotion;
+    return motion.walking || motion.running || motion.cycling || motion.automotive;
+}
+
 // Moving when walking, running, cycling or driving is reported with at least medium confidence.
 // Without motion data this is always NO.
 - (BOOL)deviceIsMoving {
     CMMotionActivity *motion = self.lastMotion;
-    return (motion.walking || motion.running || motion.cycling || motion.automotive)
-        && motion.confidence != CMMotionActivityConfidenceLow;
+    return [self deviceHasAnyMovement] && motion.confidence != CMMotionActivityConfidenceLow;
 }
 
 // Stationary only counts when no movement is reported as well, since a phone resting on a car's
@@ -2206,6 +2219,7 @@ const double MPH_to_METERSPERSECOND = 0.447;
     if(sleep) {
         [self enterLowPowerLocationMode];
         [[GLSleepMode shared] beganAt:self.lastDeviceLocation];
+        [self startSleepPedometerEvents];
         [self scheduleSleepCheck];
     } else {
         [self.locationManager stopUpdatingLocation];
@@ -2252,11 +2266,45 @@ const double MPH_to_METERSPERSECOND = 0.447;
 
 #pragma mark - Sleep checks
 
+// Pedometer resume events fire within a couple seconds of walking, faster than CMMotionActivity
+// reaches medium/high confidence.
+- (void)startSleepPedometerEvents {
+    if(![CMPedometer isPedometerEventTrackingAvailable]) {
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [self.pedometer startPedometerEventUpdatesWithHandler:^(CMPedometerEvent *event, NSError *error) {
+        if(event.type != CMPedometerEventTypeResume) {
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf triggerEarlySleepProbe];
+        });
+    }];
+}
+
+- (void)triggerEarlySleepProbe {
+    if(![GLAutoStop shared].sleeping || self.sleepProbing) {
+        return;
+    }
+    if(self.lastEarlyProbeAt && -[self.lastEarlyProbeAt timeIntervalSinceNow] < 15) {
+        return;
+    }
+    self.lastEarlyProbeAt = [NSDate date];
+    [self startSleepProbe];
+}
+
 // Sleeping asks the location manager for nothing. A timer wakes it now and then, so a move the
 // motion sensors missed is still found.
 - (void)scheduleSleepCheck {
     [self.sleepTimer invalidate];
     NSTimeInterval interval = [[GLSleepMode shared] nextWakeInterval];
+    // Right after unconfirmed movement (e.g. walking to a car inside the radius), re-check soon
+    // instead of going straight back to a long learned-place interval.
+    BOOL recentMovement = self.lastEarlyProbeAt && -[self.lastEarlyProbeAt timeIntervalSinceNow] < 60 && ![self deviceIsStationary];
+    if(recentMovement) {
+        interval = MIN(interval, GLSleepMode.powerSaving ? 30 : 15);
+    }
     self.sleepTimer = [NSTimer scheduledTimerWithTimeInterval:interval target:self selector:@selector(startSleepProbe) userInfo:nil repeats:NO];
     self.sleepTimer.tolerance = interval * 0.2;
 }
@@ -2288,9 +2336,14 @@ const double MPH_to_METERSPERSECOND = 0.447;
         case GLAutoStopProbeResultInside:
             [self finishSleepProbe];
             break;
-        case GLAutoStopProbeResultOutside:
+        case GLAutoStopProbeResultOutside: {
             [self resumeFromAutoStopWithReason:@"auto_resumed_by_check"];
+            // Record the fix that proved departure instead of waiting for another GPS lock.
+            [GLManager refreshCurrentWifiHotSpotName:^(NSString *wifiName) {
+                [self processNewLocations:@[location]];
+            }];
             break;
+        }
         case GLAutoStopProbeResultInconclusive:
             break;
     }
@@ -2308,6 +2361,10 @@ const double MPH_to_METERSPERSECOND = 0.447;
     self.sleepTimer = nil;
     self.sleepProbing = NO;
     self.sleepProbeStartedAt = nil;
+    self.lastEarlyProbeAt = nil;
+    if([CMPedometer isPedometerEventTrackingAvailable]) {
+        [self.pedometer stopPedometerEventUpdates];
+    }
 }
 
 // A location from outside the auto-stop radius arrived, from a significant location change
